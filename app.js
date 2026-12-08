@@ -12,6 +12,8 @@
   Object.assign(dict.en,{calcModeLabel:"Calculation mode",modeDistancePower:"Distance → required power",modePowerDistance:"Power → shooting distance",modeIsoReverse:"Reverse-calculate digital ISO",lensTypeLabel:"Lens type",interchangeableLens:"Interchangeable",fixedLens:"Fixed lens",lensMaxLabel:"Lens widest aperture (minimum f-number)",lensHint:"Enter the widest aperture of the lens currently mounted.",lensFixedHint:"Maximum aperture is based on the fixed-lens specification.",lensNoSpecHint:"The fixed lens's maximum aperture is unconfirmed, so no limit is applied.",lensMinimumError:"The entered aperture is wider than this lens allows. Increase the f-number or check the lens information.",gnOverrideLabel:"Working guide number (ISO 100)",gnOverrideHint:"Leave blank to use the catalog GN. Enter a measured value if no catalog GN is available.",lightLossLabel:"Light-loss compensation (EV)",recommendedPower:"Recommended flash power",distanceAtPower:"Working distance at selected power",maximumDistance:"Calculated shooting distance",apertureAtDistance:"Calculated aperture",calculatedISO:"Calculated ISO",nearestISO:"Nearest standard ISO",needDigital:"ISO reverse calculation is available for digital bodies.",myGearBadge:"MY GEAR",addToMyGear:"Add to my gear",removeFromMyGear:"Remove from my gear",notePlaceholder:"Add a condition note",exportData:"Export my data",importData:"Import backup",backupDone:"Your personal gear data has been imported.",backupInvalid:"Could not read this backup. Choose a Flash / Field JSON file.",noGn:"No catalog GN is available. Enter a measured GN to calculate."});
   Object.assign(dict.ko,{minimumFocusLabel:"최소 초점 거리",focusDistanceUnknown:"최소 초점 거리가 확인되지 않아 거리 제한을 적용하지 않습니다.",interchangeableFocusHint:"교환식 렌즈는 장착 렌즈의 최소 초점거리를 확인하세요.",minimumFocusError:"입력한 거리가 렌즈의 최소 초점거리보다 짧습니다.",fixedMinFocusLabel:"고정 렌즈 최소 초점거리 (m)"});
   Object.assign(dict.en,{minimumFocusLabel:"Minimum focusing distance",focusDistanceUnknown:"Minimum focusing distance is unconfirmed, so no distance limit is applied.",interchangeableFocusHint:"For interchangeable-lens cameras, check the mounted lens's minimum focus distance.",minimumFocusError:"The subject is closer than this lens can focus.",fixedMinFocusLabel:"Fixed-lens minimum focus distance (m)"});
+  Object.assign(dict.ko,{lensSpecLabel:"렌즈 사양",exactApertureLabel:"계산값",roundedApertureLabel:"표준 조리개",roundingDifferenceLabel:"반올림 차이",darker:"어두워짐",brighter:"밝아짐",builtinOutputNote:"내장 플래시는 카메라가 발광량을 제어합니다. 계산은 GN 전출력 기준입니다.",builtinNoGnNote:"내장 플래시 GN이 목록에 없어 계산용 GN을 직접 입력해 주세요."});
+  Object.assign(dict.en,{lensSpecLabel:"Lens",exactApertureLabel:"Calculated",roundedApertureLabel:"Rounded aperture",roundingDifferenceLabel:"Rounding difference",darker:"darker",brighter:"brighter",builtinOutputNote:"The camera controls built-in flash output. Calculation uses its full-output guide number.",builtinNoGnNote:"No catalog GN is available for this built-in flash. Enter a working GN to calculate."});
   const $ = (id) => document.getElementById(id);
   const read = (key, fallback) => { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
@@ -21,14 +23,10 @@
   let customFlashes = read(STORAGE.flashes, []);
   let gnOverrides = read(STORAGE.gnOverrides, {});
   let lensProfiles = read(STORAGE.lensProfiles, {});
-  const defaultGear = [
-    {id:"owned-olympus-35sp",kind:"camera",catalogId:"olympus-35sp",name:"Olympus 35SP",note:{ko:"개인 바디 · 플래시 동조 1/30초까지 확인",en:"Personal body · flash sync confirmed to 1/30 s"}},
-    {id:"owned-kodak-snapic-a1",kind:"camera",catalogId:"kodak-snapic-a1",name:"Kodak Snapic A1",note:{ko:"내장 플래시 사양 확인",en:"Built-in flash specification listed"}},
-    {id:"owned-pentax-mx",kind:"camera",catalogId:"pentax-mx",name:"Pentax MX",note:{ko:"개인 바디의 플래시 동조 고장 확인",en:"Flash-sync fault confirmed on this personal body"},fault:true},
-    {id:"owned-ulanzi-sl03",kind:"flash",catalogId:"ulanzi-sl03",name:"Ulanzi SL03",note:{ko:"수동 출력 플래시",en:"Manual-output flash"}},
-  ];
   let myGear = read(STORAGE.gear, null);
-  if (!Array.isArray(myGear)) { myGear = defaultGear; write(STORAGE.gear, myGear); }
+  const bundledSampleGearIds = new Set(["owned-olympus-35sp","owned-kodak-snapic-a1","owned-pentax-mx","owned-ulanzi-sl03"]);
+  if (!Array.isArray(myGear)) { myGear = []; write(STORAGE.gear, myGear); }
+  else if (myGear.some((item) => bundledSampleGearIds.has(item?.id))) { myGear = myGear.filter((item) => !bundledSampleGearIds.has(item?.id)); write(STORAGE.gear, myGear); }
   let selectedCameraId = "nikon-fm2-original";
   let selectedFlashId = "ulanzi-sl03";
 
@@ -38,6 +36,17 @@
   const flashPool = () => [...FLASH_CATALOG, ...customFlashes];
   const cameraById = (id) => cameraPool().find((item) => item.id === id);
   const flashById = (id) => flashPool().find((item) => item.id === id);
+  function selectCamera(id, setMediumFilter=false) {
+    const previousCamera = cameraById(selectedCameraId);
+    const previousBuiltinFlashId = previousCamera?.internalFlash?.flashId;
+    selectedCameraId = id;
+    const camera = cameraById(id);
+    if (setMediumFilter && camera?.medium) $("mediumFilter").value = camera.medium;
+    const nextBuiltinFlashId = camera?.internalFlash?.flashId;
+    if (nextBuiltinFlashId) selectedFlashId = nextBuiltinFlashId;
+    else if (previousBuiltinFlashId && selectedFlashId === previousBuiltinFlashId) selectedFlashId = "ulanzi-sl03";
+    renderCameras(); renderFlashes(); updatePowerOptions(); fillShutterOptions(); updateLensControl(); updateResults();
+  }
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const syncLabel = (camera) => {
     if (!camera?.sync) return t("syncUnknown");
@@ -82,7 +91,7 @@
       const checked = owned ? "checked" : "";
       return `<div class="gear-option-row"><button class="gear-option" type="button" role="option" aria-selected="${camera.id === selectedCameraId}" data-camera-id="${escapeHtml(camera.id)}"><strong>${escapeHtml(camera.maker)} ${escapeHtml(camera.model)}</strong><small>${type} · ${escapeHtml(categoryLabel(camera.category))}</small><span class="option-sync">${sync}</span></button><label class="gear-save-toggle ${owned ? "is-owned" : ""}" title="${owned ? t("removeFromMyGear") : t("addToMyGear")}"><input type="checkbox" data-own-camera="${escapeHtml(camera.id)}" aria-label="${owned ? t("removeFromMyGear") : t("addToMyGear")}" ${checked}><span>${owned ? "✓" : "+"}</span></label></div>`;
     }).join("") : `<p class="empty-results">${t("noCameraResults")}</p>`;
-    $("cameraResults").querySelectorAll("[data-camera-id]").forEach((button) => button.addEventListener("click", () => { selectedCameraId = button.dataset.cameraId; renderCameras(); fillShutterOptions(); updateLensControl(); updateResults(); }));
+    $("cameraResults").querySelectorAll("[data-camera-id]").forEach((button) => button.addEventListener("click", () => selectCamera(button.dataset.cameraId)));
     $("cameraResults").querySelectorAll("[data-own-camera]").forEach((input) => input.addEventListener("change", () => toggleOwned("camera",input.dataset.ownCamera,input.checked)));
     renderCameraDetail();
   }
@@ -95,9 +104,12 @@
     const source = camera.source ? `<a href="${escapeHtml(camera.source.url)}" target="_blank" rel="noopener noreferrer">${t("source")}: ${escapeHtml(camera.source.label)} ↗</a>` : "";
     const status = camera.status === "needs-confirmation" ? `<span class="status-warning">${t("needsConfirmation")}</span> · ` : "";
     const personalNote = owned ? `<p>${escapeHtml(localized(owned.note))}</p>` : "";
+    const lensSpec = camera.lens?.spec ? `<p>${t("lensSpecLabel")}: ${escapeHtml(localized(camera.lens.spec))}</p>` : "";
     const minimumFocus = camera.lens?.type === "fixed" && Number(camera.lens.minFocusDistanceM) > 0 ? `<p>${t("minimumFocusLabel")}: ${Number(camera.lens.minFocusDistanceM).toFixed(2)} m${localized(camera.lens.focusNote) ? ` · ${escapeHtml(localized(camera.lens.focusNote))}` : ""}</p>` : "";
     const focusSource = camera.lens?.focusSource ? `<p><a href="${escapeHtml(camera.lens.focusSource.url)}" target="_blank" rel="noopener noreferrer">${t("source")}: ${escapeHtml(camera.lens.focusSource.label)} ↗</a></p>` : "";
-    $("cameraDetail").innerHTML = `<strong>${escapeHtml(camera.maker)} ${escapeHtml(camera.model)}</strong> · ${status}${escapeHtml(syncLabel(camera))}<p>${escapeHtml(notes)}</p>${personalNote}${minimumFocus}${focusSource}<p>${source}</p>`;
+    const builtInFlash = camera.internalFlash ? flashById(camera.internalFlash.flashId) : null;
+    const builtInNote = builtInFlash ? `<p>${t("flash")}: ${escapeHtml(builtInFlash.model)} · ${builtInFlash.gn ? `GN ${escapeHtml(builtInFlash.gn)} (ISO ${escapeHtml(builtInFlash.iso || 100)})` : t("builtinNoGnNote")}</p>` : "";
+    $("cameraDetail").innerHTML = `<strong>${escapeHtml(camera.maker)} ${escapeHtml(camera.model)}</strong> · ${status}${escapeHtml(syncLabel(camera))}<p>${escapeHtml(notes)}</p>${lensSpec}${personalNote}${builtInNote}${minimumFocus}${focusSource}<p>${source}</p>`;
     fillShutterOptions(); updateLensControl();
   }
 
@@ -150,9 +162,10 @@
     const stepValue = Number(power.stepEv);
     const increment = power.stepEv ? `${Math.abs(stepValue-1/3)<0.01 ? "1/3" : Math.abs(stepValue-1/2)<0.01 ? "1/2" : Number(stepValue.toFixed(2))} EV` : (localized(power.stepText) || t("unknown"));
     const source = flash.source ? `<a href="${escapeHtml(flash.source.url)}" target="_blank" rel="noopener noreferrer">${t("source")}: ${escapeHtml(flash.source.label)} ↗</a>` : "";
-    const ttl = flash.ttl ? t("ttlCapable") : t("manual");
+    const ttl = flash.builtinCameraId ? t("builtinOutputNote") : flash.ttl ? t("ttlCapable") : t("manual");
     const gn = flash.gn ? `GN ${flash.gn}` : "GN —";
-    $("flashDetail").innerHTML = `<strong>${escapeHtml(flash.maker)} ${escapeHtml(flash.model)}</strong> · ${gn} (ISO ${escapeHtml(flash.iso || 100)})<p>${t("condition")}: ${escapeHtml(condition)}</p><p>${t("flashRange")}: ${escapeHtml(range)} · ${t("step")}: ${escapeHtml(String(increment))}</p><p>${escapeHtml(ttl)} · ${source}</p>`;
+    const conditionText = condition || (flash.builtinCameraId && !flash.gn ? t("builtinNoGnNote") : "");
+    $("flashDetail").innerHTML = `<strong>${escapeHtml(flash.maker)} ${escapeHtml(flash.model)}</strong> · ${gn} (ISO ${escapeHtml(flash.iso || 100)})<p>${t("condition")}: ${escapeHtml(conditionText)}</p><p>${t("flashRange")}: ${escapeHtml(range)} · ${t("step")}: ${escapeHtml(String(increment))}</p><p>${escapeHtml(ttl)} · ${source}</p>`;
     const override = gnOverrides[flash.id]; $("gnInput").value = override ?? (flash.gn || "");
   }
   function updateFlashDetail() { renderFlashDetail(); }
@@ -168,7 +181,7 @@
     }).join("");
     $("myGearList").querySelectorAll("[data-use-gear]").forEach((button) => button.addEventListener("click", () => {
       const record = myGear.find((item) => item.id === button.dataset.useGear); if (!record) return;
-      if (record.kind === "camera") { selectedCameraId = record.catalogId; const model = cameraById(selectedCameraId); if (model && model.medium) $("mediumFilter").value = model.medium; renderCameras(); }
+      if (record.kind === "camera") { selectCamera(record.catalogId,true); }
       else { selectedFlashId = record.catalogId; renderFlashes(); updatePowerOptions(); }
       updateResults(); window.scrollTo({top:$("calculatorHeading").getBoundingClientRect().top + window.scrollY - 80,behavior:"smooth"});
     }));
@@ -237,10 +250,18 @@
     if (!options.some((option) => Math.abs(option.fraction - previous) < 0.0001)) select.value = "1";
   }
 
+  const roundedApertureValue = (value) => Number.isFinite(value) && value > 0 ? Math.pow(2, Math.round(Math.log2(value) * 3) / 3) : NaN;
   const roundAperture = (value) => {
-    if (!Number.isFinite(value) || value <= 0) return "f/—";
-    const rounded = Math.pow(2, Math.round(Math.log2(value) * 3) / 3);
-    return `f/${Number(rounded.toFixed(1))}`;
+    const rounded = roundedApertureValue(value);
+    return Number.isFinite(rounded) ? `f/${Number(rounded.toFixed(1))}` : "f/—";
+  };
+  const aperturePrecisionText = (exact) => {
+    const rounded = roundedApertureValue(exact);
+    if (!Number.isFinite(rounded)) return "";
+    const differenceEv = 2 * Math.log2(rounded / exact);
+    const difference = Math.abs(differenceEv);
+    const suffix = difference < 0.005 ? "0.00 EV" : `${difference.toFixed(2)} EV ${t(differenceEv > 0 ? "darker" : "brighter")}`;
+    return `${t("exactApertureLabel")} f/${exact.toFixed(2)} · ${t("roundedApertureLabel")} f/${Number(rounded.toFixed(1))} · ${t("roundingDifferenceLabel")} ${suffix}`;
   };
   const ISO_STEPS = [80,100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,8000,10000,12800];
   const nearest = (target,list) => list.reduce((best,value)=>Math.abs(Math.log2(value/target))<Math.abs(Math.log2(best/target))?value:best,list[0]);
@@ -272,6 +293,7 @@
     const camera = cameraById(selectedCameraId);
     const flash = flashById(selectedFlashId);
     const notice = $("syncNotice");
+    $("precisionNote").textContent = "";
     notice.className = "sync-notice"; notice.textContent = "";
     const mode = $("calculationMode").value;
     const isoInput = Number($("isoInput").value);
@@ -314,7 +336,9 @@
       $("apertureResult").textContent = `${(effectiveGn/aperture).toFixed(2)} m`;
       $("apertureResultLabel").textContent = t("maximumDistance");
       $("distanceResultLabel").textContent = t("apertureAtDistance");
-      $("distanceResult").textContent = roundAperture(effectiveGn/distance);
+      const exactAperture = effectiveGn/distance;
+      $("distanceResult").textContent = roundAperture(exactAperture);
+      $("precisionNote").textContent = aperturePrecisionText(exactAperture);
       $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m`;
     } else {
       const exactIso = isoBase * Math.pow(aperture * distance / (baseGn * Math.sqrt(powerFraction)),2);
@@ -323,7 +347,9 @@
       $("apertureResult").textContent = `ISO ${Math.round(exactIso)}`;
       $("apertureResultLabel").textContent = t("calculatedISO");
       $("distanceResultLabel").textContent = t("nearestISO");
-      $("distanceResult").textContent = `ISO ${Math.round(actualIso)} · ${roundAperture(effectiveGn/distance)}`;
+      const exactAperture = effectiveGn/distance;
+      $("distanceResult").textContent = `ISO ${Math.round(actualIso)} · ${roundAperture(exactAperture)}`;
+      $("precisionNote").textContent = aperturePrecisionText(exactAperture);
       $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m · ${Math.log2(actualIso/exactIso).toFixed(2)} EV`;
     }
     if (isoReverse && camera?.medium !== "digital") { notice.textContent = t("needDigital"); notice.classList.add("visible","error"); }
@@ -391,7 +417,7 @@
     const oldCameras = customCameras; const oldGear = myGear;
     customCameras = [...customCameras,camera]; myGear = [...myGear,gear];
     if (!write(STORAGE.cameras, customCameras) || !write(STORAGE.gear, myGear)) { customCameras = oldCameras; myGear = oldGear; write(STORAGE.cameras, oldCameras); write(STORAGE.gear, oldGear); alert(t("saveFailed")); return; }
-    selectedCameraId = id; $("mediumFilter").value = camera.medium; event.currentTarget.reset(); renderCameras(); renderGear(); fillShutterOptions(); updateLensControl(); updateResults();
+    event.currentTarget.reset(); selectCamera(id,true); renderGear();
   });
 
   $("flashForm").addEventListener("submit", (event) => {
@@ -412,4 +438,3 @@
   applyLanguage();
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
-

@@ -1,5 +1,5 @@
-const CACHE_NAME = "flash-field-v7";
-const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js?v=7e5f2957", "./camera-data.js", "./flash-data.js", "./manifest.webmanifest", "./icon.svg", "./sw.js"];
+const CACHE_NAME = "flash-field-v9";
+const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js?v=20261209-expanded-catalog", "./camera-data.js", "./flash-data.js", "./manifest.webmanifest", "./icon.svg", "./sw.js"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));
   self.skipWaiting();
@@ -16,4 +16,3 @@ self.addEventListener("fetch", (event) => {
     return response;
   }).catch(() => caches.match("index.html"))));
 });
-
