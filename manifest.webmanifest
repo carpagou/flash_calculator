@@ -1,17 +1,16 @@
+Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 {
-  "id": "./",
-  "name": "SL03 Flash Calculator",
-  "short_name": "SL03 Flash",
-  "description": "ULANZI SL03 manual flash calculator for Pentax MX, P30n and Sony ZV-1",
-  "lang": "ko-KR",
-  "start_url": "./index.html",
+  "name": "Flash / Field — Flash Calculator",
+  "short_name": "Flash / Field",
+  "description": "A bilingual guide-number flash calculator for film and digital cameras.",
+  "lang": "ko",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0c1014",
-  "theme_color": "#101419",
+  "background_color": "#f5f2eb",
+  "theme_color": "#f5f2eb",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
-    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }
+
