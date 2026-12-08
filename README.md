@@ -7,7 +7,7 @@ A Korean/English general-purpose guide-number calculator for film and digital ca
 - Search catalogs containing 48 camera bodies and 28 flash units, including compact, low-output on-camera models found in Korean retail and second-hand listings, with manufacturer sources and measurement conditions.
 - Calculate required flash power from distance, or distance from a selected power level.
 - Apply light-loss compensation in EV and reverse-calculate a usable ISO for digital cameras.
-- Restrict the shutter-speed selector to the verified maximum X-sync speed. Show known fixed-lens maximum apertures and let users enter a mounted lens's widest aperture for interchangeable-lens bodies.
+- Restrict the shutter-speed selector to the verified maximum X-sync speed. Show known fixed-lens maximum apertures and minimum focusing distances; let users enter a mounted lens's widest aperture for interchangeable-lens bodies.
 - Mark catalog equipment as personal gear from the search results and add private condition notes.
 - On mobile, switch between a dedicated gear-selection view and a dedicated calculation view.
 - Export and import personal gear, custom camera and flash records, GN overrides, and lens profiles as JSON.

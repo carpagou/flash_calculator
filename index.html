@@ -65,6 +65,7 @@
                 <label><span data-i18n="cameraTypeLabel">종류</span><select name="medium"><option value="film">Film</option><option value="digital">Digital</option></select></label>
                 <label><span data-i18n="lensTypeLabel">렌즈 방식</span><select name="lensType"><option value="interchangeable" data-i18n="interchangeableLens">교환식</option><option value="fixed" data-i18n="fixedLens">고정식</option></select></label>
                 <label><span data-i18n="lensMaxLabel">고정렌즈 최대 개방 조리개 (f-number)</span><input name="fixedMaxAperture" type="number" min="0.7" max="64" step="0.1" placeholder="2.8"></label>
+                <label><span data-i18n="fixedMinFocusLabel">고정 렌즈 최소 초점거리 (m)</span><input name="fixedMinFocusDistance" type="number" min="0.01" max="1000" step="0.01" placeholder="0.85"></label>
                 <button class="button button-dark" type="submit" data-i18n="saveCamera">내 카메라로 저장</button>
               </form>
             </details>
@@ -109,7 +110,7 @@
             <div id="powerField"><label class="field-label" for="powerSelect" data-i18n="powerLabel">플래시 출력</label><select id="powerSelect" class="full-select"></select></div>
             <div id="shutterField"><label class="field-label" for="shutterSelect" data-i18n="shutterLabel">셔터 속도</label><select id="shutterSelect" class="full-select"></select></div>
             <div class="input-pair">
-              <label><span class="field-label" data-i18n="distanceLabel">피사체 거리</span><div class="input-with-unit"><input id="distanceInput" type="number" min="0.1" max="1000" step="0.1" value="3"><span>m</span></div></label>
+              <label><span class="field-label" data-i18n="distanceLabel">피사체 거리</span><div class="input-with-unit"><input id="distanceInput" type="number" min="0.1" max="1000" step="0.1" value="3"><span>m</span></div><p id="distanceHint" class="field-hint"></p></label>
               <label><span class="field-label" data-i18n="apertureLabel">촬영 조리개</span><div class="input-with-unit"><input id="apertureInput" type="number" min="0.7" max="128" step="0.1" value="8"><span>f/</span></div></label>
             </div>
             <div id="lensField"><label class="field-label" for="lensMaxInput" data-i18n="lensMaxLabel">렌즈 최대 개방 조리개 (최소 f-number)</label><div class="input-with-unit"><input id="lensMaxInput" type="number" min="0.7" max="64" step="0.1" placeholder="—"><span>f/</span></div><p id="lensHint" class="field-hint" data-i18n="lensHint">교환식 렌즈는 장착 렌즈의 개방 조리개를 입력하세요.</p></div>

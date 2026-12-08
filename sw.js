@@ -1,4 +1,4 @@
-const CACHE_NAME = "flash-field-v4";
+const CACHE_NAME = "flash-field-v5";
 const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./camera-data.js", "./flash-data.js", "./manifest.webmanifest", "./icon.svg", "./sw.js"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));

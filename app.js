@@ -10,6 +10,8 @@
   Object.assign(dict.ko,{mobileGearTab:"장비 선택",mobileCalculateTab:"계산하기"});
   Object.assign(dict.en,{mobileGearTab:"Choose gear",mobileCalculateTab:"Calculate"});
   Object.assign(dict.en,{calcModeLabel:"Calculation mode",modeDistancePower:"Distance → required power",modePowerDistance:"Power → shooting distance",modeIsoReverse:"Reverse-calculate digital ISO",lensTypeLabel:"Lens type",interchangeableLens:"Interchangeable",fixedLens:"Fixed lens",lensMaxLabel:"Lens widest aperture (minimum f-number)",lensHint:"Enter the widest aperture of the lens currently mounted.",lensFixedHint:"Maximum aperture is based on the fixed-lens specification.",lensNoSpecHint:"The fixed lens's maximum aperture is unconfirmed, so no limit is applied.",lensMinimumError:"The entered aperture is wider than this lens allows. Increase the f-number or check the lens information.",gnOverrideLabel:"Working guide number (ISO 100)",gnOverrideHint:"Leave blank to use the catalog GN. Enter a measured value if no catalog GN is available.",lightLossLabel:"Light-loss compensation (EV)",recommendedPower:"Recommended flash power",distanceAtPower:"Working distance at selected power",maximumDistance:"Calculated shooting distance",apertureAtDistance:"Calculated aperture",calculatedISO:"Calculated ISO",nearestISO:"Nearest standard ISO",needDigital:"ISO reverse calculation is available for digital bodies.",myGearBadge:"MY GEAR",addToMyGear:"Add to my gear",removeFromMyGear:"Remove from my gear",notePlaceholder:"Add a condition note",exportData:"Export my data",importData:"Import backup",backupDone:"Your personal gear data has been imported.",backupInvalid:"Could not read this backup. Choose a Flash / Field JSON file.",noGn:"No catalog GN is available. Enter a measured GN to calculate."});
+  Object.assign(dict.ko,{minimumFocusLabel:"최소 초점 거리",focusDistanceUnknown:"최소 초점 거리가 확인되지 않아 거리 제한을 적용하지 않습니다.",interchangeableFocusHint:"교환식 렌즈는 장착 렌즈의 최소 초점거리를 확인하세요.",minimumFocusError:"입력한 거리가 렌즈의 최소 초점거리보다 짧습니다.",fixedMinFocusLabel:"고정 렌즈 최소 초점거리 (m)"});
+  Object.assign(dict.en,{minimumFocusLabel:"Minimum focusing distance",focusDistanceUnknown:"Minimum focusing distance is unconfirmed, so no distance limit is applied.",interchangeableFocusHint:"For interchangeable-lens cameras, check the mounted lens's minimum focus distance.",minimumFocusError:"The subject is closer than this lens can focus.",fixedMinFocusLabel:"Fixed-lens minimum focus distance (m)"});
   const $ = (id) => document.getElementById(id);
   const read = (key, fallback) => { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
@@ -20,7 +22,7 @@
   let gnOverrides = read(STORAGE.gnOverrides, {});
   let lensProfiles = read(STORAGE.lensProfiles, {});
   const defaultGear = [
-    {id:"owned-olympus-35sp",kind:"camera",catalogId:"olympus-35sp",name:"Olympus 35SP",note:{ko:"개인 바디 · 전자 플래시 최고 동조속도 확인 필요",en:"Personal body · electronic-flash sync speed needs confirmation"}},
+    {id:"owned-olympus-35sp",kind:"camera",catalogId:"olympus-35sp",name:"Olympus 35SP",note:{ko:"개인 바디 · 플래시 동조 1/30초까지 확인",en:"Personal body · flash sync confirmed to 1/30 s"}},
     {id:"owned-kodak-snapic-a1",kind:"camera",catalogId:"kodak-snapic-a1",name:"Kodak Snapic A1",note:{ko:"내장 플래시 사양 확인",en:"Built-in flash specification listed"}},
     {id:"owned-pentax-mx",kind:"camera",catalogId:"pentax-mx",name:"Pentax MX",note:{ko:"개인 바디의 플래시 동조 고장 확인",en:"Flash-sync fault confirmed on this personal body"},fault:true},
     {id:"owned-ulanzi-sl03",kind:"flash",catalogId:"ulanzi-sl03",name:"Ulanzi SL03",note:{ko:"수동 출력 플래시",en:"Manual-output flash"}},
@@ -93,7 +95,9 @@
     const source = camera.source ? `<a href="${escapeHtml(camera.source.url)}" target="_blank" rel="noopener noreferrer">${t("source")}: ${escapeHtml(camera.source.label)} ↗</a>` : "";
     const status = camera.status === "needs-confirmation" ? `<span class="status-warning">${t("needsConfirmation")}</span> · ` : "";
     const personalNote = owned ? `<p>${escapeHtml(localized(owned.note))}</p>` : "";
-    $("cameraDetail").innerHTML = `<strong>${escapeHtml(camera.maker)} ${escapeHtml(camera.model)}</strong> · ${status}${escapeHtml(syncLabel(camera))}<p>${escapeHtml(notes)}</p>${personalNote}<p>${source}</p>`;
+    const minimumFocus = camera.lens?.type === "fixed" && Number(camera.lens.minFocusDistanceM) > 0 ? `<p>${t("minimumFocusLabel")}: ${Number(camera.lens.minFocusDistanceM).toFixed(2)} m${localized(camera.lens.focusNote) ? ` · ${escapeHtml(localized(camera.lens.focusNote))}` : ""}</p>` : "";
+    const focusSource = camera.lens?.focusSource ? `<p><a href="${escapeHtml(camera.lens.focusSource.url)}" target="_blank" rel="noopener noreferrer">${t("source")}: ${escapeHtml(camera.lens.focusSource.label)} ↗</a></p>` : "";
+    $("cameraDetail").innerHTML = `<strong>${escapeHtml(camera.maker)} ${escapeHtml(camera.model)}</strong> · ${status}${escapeHtml(syncLabel(camera))}<p>${escapeHtml(notes)}</p>${personalNote}${minimumFocus}${focusSource}<p>${source}</p>`;
     fillShutterOptions(); updateLensControl();
   }
 
@@ -114,6 +118,13 @@
     workingAperture.min = value || 0.7;
     if (fixedAperture) workingAperture.value = fixedAperture;
     else if (fixedValue && Number(workingAperture.value) < fixedValue) workingAperture.value = fixedValue;
+    const distanceInput = $("distanceInput");
+    const minimumFocus = lens.type === "fixed" ? (Number(lens.minFocusDistanceM) || 0) : 0;
+    distanceInput.min = minimumFocus || 0.1;
+    distanceInput.step = minimumFocus > 0 && minimumFocus < 0.1 ? 0.01 : 0.1;
+    if (minimumFocus && Number(distanceInput.value) < minimumFocus) distanceInput.value = minimumFocus.toFixed(2);
+    const focusNote = localized(lens.focusNote);
+    $("distanceHint").textContent = lens.type !== "fixed" ? t("interchangeableFocusHint") : minimumFocus ? `${t("minimumFocusLabel")}: ${minimumFocus.toFixed(2)} m${focusNote ? ` · ${focusNote}` : ""}` : t("focusDistanceUnknown");
   }
 
   function renderFlashes() {
@@ -273,6 +284,7 @@
     const lossEv = Math.max(0,Number($("lightLossInput").value) || 0);
     const lightFactor = Math.pow(2,-lossEv/2);
     const lens = camera?.lens || {type:"interchangeable"};
+    const minimumFocus = lens.type === "fixed" ? (Number(lens.minFocusDistanceM) || 0) : 0;
     const maxOpen = lens.type === "fixed" && Number(lens.maxAperture) ? Number(lens.maxAperture) : Number(lensProfiles[camera?.id]?.maxAperture || lens.maxAperture || 0);
     if (!flash || !gn || (!isoReverse && !iso) || !distance || !aperture) {
       $("apertureResult").textContent = "—"; $("distanceResult").textContent = "—"; $("adjustedGn").textContent = "—";
@@ -280,6 +292,7 @@
       else if (iso <= 0 || distance <= 0 || aperture <= 0) { notice.textContent = t("invalidInput"); notice.classList.add("visible","error"); }
       return;
     }
+    if (minimumFocus && distance < minimumFocus - 0.0001) { notice.textContent = t("minimumFocusError"); notice.classList.add("visible","error"); return; }
     if (maxOpen && aperture < maxOpen - 0.01) { notice.textContent = t("lensMinimumError"); notice.classList.add("visible","error"); return; }
     const baseGn = gn * lightFactor;
     const isoBase = Number(flash.iso || 100);
@@ -372,8 +385,8 @@
     const maker = String(form.get("maker")).trim(); const model = String(form.get("model")).trim(); const denominator = Number(form.get("sync"));
     if (!maker || !model || denominator < 1 || denominator > 8000) return;
     const id = `custom-camera-${Date.now()}`;
-    const lensType=String(form.get("lensType"))==="fixed"?"fixed":"interchangeable"; const lensMax=Number(form.get("fixedMaxAperture"));
-    const camera = {id,maker,model,aliases:[],medium:String(form.get("medium")),category:"Camera",lens:{type:lensType,maxAperture:lensMax>0?lensMax:null},shutter:"user-entered",sync:{type:"speed",denominator},notes:{ko:"사용자가 직접 입력한 동조 속도입니다.",en:"User-entered sync speed."},status:"personal"};
+    const lensType=String(form.get("lensType"))==="fixed"?"fixed":"interchangeable"; const lensMax=Number(form.get("fixedMaxAperture")); const minFocus=Number(form.get("fixedMinFocusDistance"));
+    const camera = {id,maker,model,aliases:[],medium:String(form.get("medium")),category:"Camera",lens:{type:lensType,maxAperture:lensMax>0?lensMax:null,minFocusDistanceM:lensType==="fixed"&&minFocus>0?minFocus:null},shutter:"user-entered",sync:{type:"speed",denominator},notes:{ko:"사용자가 직접 입력한 동조 속도입니다.",en:"User-entered sync speed."},status:"personal"};
     const gear = {id:`owned-${id}`,kind:"camera",catalogId:id,name:`${maker} ${model}`,note:{ko:`개인 입력 · X 동조 1/${denominator}초`,en:`Personal entry · X-sync 1/${denominator} s`},custom:true};
     const oldCameras = customCameras; const oldGear = myGear;
     customCameras = [...customCameras,camera]; myGear = [...myGear,gear];
