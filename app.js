@@ -7,6 +7,8 @@
   Object.assign(dict.ko,{calcModeLabel:"계산 방식",modeDistancePower:"거리 → 필요한 출력",modePowerDistance:"출력 → 촬영 거리",modeIsoReverse:"디지털 ISO 역산",lensTypeLabel:"렌즈 방식",interchangeableLens:"교환식",fixedLens:"고정식",lensMaxLabel:"렌즈 최대 개방 조리개 (최소 f-number)",lensHint:"교환식 렌즈는 현재 장착 렌즈의 개방 조리개를 입력하세요.",lensFixedHint:"고정 렌즈 사양에 따른 최대 개방 조리개입니다.",lensNoSpecHint:"고정 렌즈의 최대 개방값이 확인되지 않아 제한하지 않습니다.",lensMinimumError:"입력 조리개가 렌즈의 최대 개방보다 넓습니다. f-number를 높이거나 렌즈 정보를 확인하세요.",gnOverrideLabel:"계산용 GN (ISO 100)",gnOverrideHint:"비워 두면 카탈로그 GN을 사용합니다. 카탈로그에 GN이 없으면 직접 입력하세요.",lightLossLabel:"광원 손실 보정 (EV)",recommendedPower:"권장 플래시 출력",distanceAtPower:"선택 출력의 적정 거리",maximumDistance:"계산된 촬영 거리",apertureAtDistance:"계산 조리개",calculatedISO:"계산 ISO",nearestISO:"가까운 설정 ISO",needDigital:"ISO 역산은 디지털 바디에서 사용할 수 있습니다.",myGearBadge:"내 장비",addToMyGear:"내 장비에 추가",removeFromMyGear:"내 장비에서 제거",notePlaceholder:"이 기기의 상태나 메모를 입력하세요",exportData:"내 데이터 내보내기",importData:"백업 가져오기",backupDone:"내 장비 데이터를 가져왔습니다.",backupInvalid:"백업 파일을 읽을 수 없습니다. Flash / Field JSON인지 확인하세요.",noGn:"카탈로그 GN이 없습니다. 실제 GN을 입력해 계산하세요.",apertureTooWide:"입력한 조리개가 렌즈의 최대 개방보다 넓습니다."});
   Object.assign(dict.ko,{insufficientPower:"최대 출력으로도 광량이 부족합니다.",minimumPowerWarning:"최저 출력에서도 밝을 수 있습니다. 거리를 늘리거나 조리개를 조이세요."});
   Object.assign(dict.en,{insufficientPower:"The flash cannot provide enough light at full power.",minimumPowerWarning:"The minimum flash output may still be too bright. Increase distance or close down the aperture."});
+  Object.assign(dict.ko,{mobileGearTab:"장비 선택",mobileCalculateTab:"계산하기"});
+  Object.assign(dict.en,{mobileGearTab:"Choose gear",mobileCalculateTab:"Calculate"});
   Object.assign(dict.en,{calcModeLabel:"Calculation mode",modeDistancePower:"Distance → required power",modePowerDistance:"Power → shooting distance",modeIsoReverse:"Reverse-calculate digital ISO",lensTypeLabel:"Lens type",interchangeableLens:"Interchangeable",fixedLens:"Fixed lens",lensMaxLabel:"Lens widest aperture (minimum f-number)",lensHint:"Enter the widest aperture of the lens currently mounted.",lensFixedHint:"Maximum aperture is based on the fixed-lens specification.",lensNoSpecHint:"The fixed lens's maximum aperture is unconfirmed, so no limit is applied.",lensMinimumError:"The entered aperture is wider than this lens allows. Increase the f-number or check the lens information.",gnOverrideLabel:"Working guide number (ISO 100)",gnOverrideHint:"Leave blank to use the catalog GN. Enter a measured value if no catalog GN is available.",lightLossLabel:"Light-loss compensation (EV)",recommendedPower:"Recommended flash power",distanceAtPower:"Working distance at selected power",maximumDistance:"Calculated shooting distance",apertureAtDistance:"Calculated aperture",calculatedISO:"Calculated ISO",nearestISO:"Nearest standard ISO",needDigital:"ISO reverse calculation is available for digital bodies.",myGearBadge:"MY GEAR",addToMyGear:"Add to my gear",removeFromMyGear:"Remove from my gear",notePlaceholder:"Add a condition note",exportData:"Export my data",importData:"Import backup",backupDone:"Your personal gear data has been imported.",backupInvalid:"Could not read this backup. Choose a Flash / Field JSON file.",noGn:"No catalog GN is available. Enter a measured GN to calculate."});
   const $ = (id) => document.getElementById(id);
   const read = (key, fallback) => { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
@@ -43,7 +45,7 @@
     return t("syncUnknown");
   };
   const categoryLabel = (value) => {
-    const ko = {"Rangefinder":"RF","Compact":"컴팩트","Medium format SLR":"중형 SLR","Mirrorless":"미러리스","Battery strobe":"배터리 스트로브","Speedlight":"카메라 플래시","Built-in flash":"내장 플래시","Flash":"플래시","Camera":"카메라"};
+    const ko = {"Rangefinder":"RF","Compact":"컴팩트","Medium format SLR":"중형 SLR","Mirrorless":"미러리스","Battery strobe":"배터리 스트로브","Speedlight":"카메라 플래시","Compact manual flash":"소형 수동 플래시","Compact TTL flash":"소형 TTL 플래시","Compact auto flash":"소형 자동 플래시","Retro manual flash":"레트로 수동 플래시","Pentax dedicated flash":"펜탁스 전용 플래시","Built-in flash":"내장 플래시","Flash":"플래시","Camera":"카메라"};
     return language === "ko" ? (ko[value] || value) : value;
   };
   const ownedRecord = (kind, id) => myGear.find((item) => item.kind === kind && (item.catalogId === id || item.id === id));
@@ -246,6 +248,14 @@
     $("isoField").classList.toggle("hidden",mode === "iso-reverse");
     $("powerField").classList.toggle("hidden",mode === "distance-power");
   }
+  function setMobileView(view) {
+    const grid = $("calculatorGrid");
+    const selected = view === "calculate" ? "calculate" : "gear";
+    grid.dataset.mobileView = selected;
+    $("mobileGearTab").setAttribute("aria-pressed",String(selected === "gear"));
+    $("mobileCalculateTab").setAttribute("aria-pressed",String(selected === "calculate"));
+    if (window.matchMedia("(max-width: 620px)").matches) $("calculatorHeading").scrollIntoView({behavior:"smooth",block:"start"});
+  }
   function updateResults() {
     updateModeUI();
     const camera = cameraById(selectedCameraId);
@@ -343,6 +353,8 @@
   }
 
   $("languageToggle").addEventListener("click", () => { language = language === "ko" ? "en" : "ko"; write(STORAGE.language, language); applyLanguage(); });
+  $("mobileGearTab").addEventListener("click",()=>setMobileView("gear"));
+  $("mobileCalculateTab").addEventListener("click",()=>setMobileView("calculate"));
   $("cameraSearch").addEventListener("input", renderCameras);
   $("mediumFilter").addEventListener("change", renderCameras);
   $("flashSearch").addEventListener("input", renderFlashes);
