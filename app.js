@@ -121,7 +121,7 @@
     const distanceInput = $("distanceInput");
     const minimumFocus = lens.type === "fixed" ? (Number(lens.minFocusDistanceM) || 0) : 0;
     distanceInput.min = minimumFocus || 0.1;
-    distanceInput.step = minimumFocus > 0 && minimumFocus < 0.1 ? 0.01 : 0.1;
+    distanceInput.step = minimumFocus ? 0.01 : 0.1;
     if (minimumFocus && Number(distanceInput.value) < minimumFocus) distanceInput.value = minimumFocus.toFixed(2);
     const focusNote = localized(lens.focusNote);
     $("distanceHint").textContent = lens.type !== "fixed" ? t("interchangeableFocusHint") : minimumFocus ? `${t("minimumFocusLabel")}: ${minimumFocus.toFixed(2)} m${focusNote ? ` · ${focusNote}` : ""}` : t("focusDistanceUnknown");
