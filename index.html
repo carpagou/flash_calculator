@@ -41,8 +41,12 @@
         <p class="section-side-note" data-i18n="catalogNote">확인된 사양에는 출처와 조건을 함께 표시합니다.</p>
       </div>
 
-      <div class="calculator-grid">
-        <div class="gear-column">
+      <div class="mobile-view-switch" role="group" aria-label="계산 단계">
+        <button id="mobileGearTab" class="mobile-view-tab" type="button" aria-controls="gearColumn" aria-pressed="true" data-i18n="mobileGearTab">장비 선택</button>
+        <button id="mobileCalculateTab" class="mobile-view-tab" type="button" aria-controls="resultColumn" aria-pressed="false" data-i18n="mobileCalculateTab">계산하기</button>
+      </div>
+      <div id="calculatorGrid" class="calculator-grid" data-mobile-view="gear">
+        <div id="gearColumn" class="gear-column">
           <section class="gear-picker camera-picker">
             <div class="picker-heading"><span class="step-number">A</span><div><h3 data-i18n="cameraHeading">카메라 바디</h3><p data-i18n="cameraSubheading">필름 · 디지털 · RF</p></div></div>
             <div class="search-row">
@@ -87,7 +91,7 @@
           </section>
         </div>
 
-        <aside class="result-column">
+        <aside id="resultColumn" class="result-column">
           <div class="result-card">
             <div class="result-topline"><span data-i18n="resultLabel">계산 결과</span><span class="result-icon">↗</span></div>
             <div class="result-value"><span id="apertureResult">—</span><small id="apertureResultLabel" data-i18n="apertureResultLabel">권장 출력</small></div>
@@ -124,7 +128,7 @@
       <div class="privacy-card"><div class="privacy-symbol">⌂</div><div><strong data-i18n="privacyHeading">내가 직접 입력한 정보는 내 기기에 저장돼요</strong><p data-i18n="privacyText">직접 등록한 카메라와 플래시, 장비 메모는 이 브라우저의 저장 공간에 보관됩니다. 계정이나 서버로 보내지 않으며 다른 기기와 자동 동기화되지 않습니다. 브라우저 데이터를 삭제하면 함께 지워질 수 있습니다.</p></div><span class="privacy-badge" data-i18n="privateBadge">이 브라우저에만</span></div>
     </section>
 
-    <footer class="footer"><span class="wordmark"><span class="mark">✳</span> FLASH / FIELD</span><p data-i18n="footerText">사양은 제조사 자료와 카메라 설명서를 기준으로 정리했습니다. 기기 상태와 플래시 호환성을 촬영 전에 확인하세요.</p><span class="version">FIELD NOTES · 02</span></footer>
+    <footer class="footer"><span class="wordmark"><span class="mark">✳</span> FLASH / FIELD</span><p data-i18n="footerText">사양은 제조사 자료와 카메라 설명서를 기준으로 정리했습니다. 기기 상태와 플래시 호환성을 촬영 전에 확인하세요.</p><span class="version">FIELD NOTES · 03</span></footer>
   </main>
   <script src="camera-data.js"></script>
   <script src="flash-data.js"></script>
