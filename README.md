@@ -1,18 +1,20 @@
-# Flash / Field — Flash Calculator
+# Flash / Field — flash calculator
 
-A bilingual guide-number calculator for film and digital cameras. The generalized app is the main page; the original SL03-specific calculator is preserved at [sl03.html](./sl03.html).
+A Korean/English general-purpose guide-number calculator for film and digital cameras. It replaces the former SL03-only calculator with searchable camera and flash catalogs and selectable calculation modes.
 
 ## Features
 
-- Korean and English interface.
-- Searchable, source-linked camera and flash catalogs, with sync and output conditions shown separately.
-- Guide-number calculations for ISO, subject distance, aperture, and manual flash power.
-- Camera X-sync warnings. Unknown and unverified specifications are labeled.
-- User-entered camera, flash, and personal condition data saved in the current browser's local storage. Entries are not sent to an account or server and are not synced between devices.
-- Installable PWA with offline caching.
+- Search catalogs containing 48 camera bodies and 21 flash units, with manufacturer sources and measurement conditions.
+- Calculate required flash power from distance, or distance from a selected power level.
+- Apply light-loss compensation in EV and reverse-calculate a usable ISO for digital cameras.
+- Restrict the shutter-speed selector to the verified maximum X-sync speed. Show known fixed-lens maximum apertures and let users enter a mounted lens's widest aperture for interchangeable-lens bodies.
+- Mark catalog equipment as personal gear from the search results and add private condition notes.
+- Export and import personal gear, custom camera and flash records, GN overrides, and lens profiles as JSON.
+- Keep user data in this browser's local storage. The app does not send entries to an account or server and does not sync between devices.
 
-The initial public catalog contains 48 camera bodies and 13 flashes. It is a source-backed selection, not a complete model database. Values depend on model version, shutter mode, flash zoom, modifiers, and measurement conditions; use each linked reference to confirm compatibility.
+V100 is included, but Godox publishes its output in watt-seconds rather than a guide number. Enter a measured GN in the working-GN field to use it in the calculator. The public catalog is a source-backed selection rather than a complete list. Unverified GN, sync and aperture values remain unset instead of being guessed.
 
 ## Preview
 
-Serve the repository over localhost or HTTPS. No build step or account is required.
+Serve this folder from localhost or HTTPS. No build step or account is required.
+
