@@ -1,6 +1,5 @@
-Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
-const CACHE_NAME = "flash-field-v2";
-const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./camera-data.js", "./flash-data.js", "./manifest.webmanifest", "./icon.svg", "./sw.js", "./sl03.html", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CACHE_NAME = "flash-field-v3";
+const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./camera-data.js", "./flash-data.js", "./manifest.webmanifest", "./icon.svg", "./sw.js"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));
   self.skipWaiting();
