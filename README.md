@@ -1,36 +1,21 @@
-# SL03 Flash Calculator
+# Flash / Field — flash calculator
 
-A self-contained, offline-capable web app for ULANZI SL03 manual flash calculations.
-
-## Publish for phone installation
-1. Extract the ZIP file.
-2. Open https://app.netlify.com/drop and sign in to Netlify (recommended for managing future updates).
-3. Drag the extracted `sl03_flash_calculator` folder itself into the Drop area. Do not drag the ZIP file.
-4. Open the generated `https://....netlify.app` address on your phone.
-5. Android: Chrome menu ⋮ → Install app (or Add to Home screen). iPhone: Safari Share → Add to Home Screen → enable Open as Web App if shown.
-
-The web app uses HTTPS, a web manifest, PNG app icons and a service worker for offline caching. The calculator's saved settings stay in each browser/device and are not synced.
-
-## Quick start (Windows)
-1. Extract the ZIP file to a normal folder.
-2. Double-click `index.html` to use the calculator immediately. It works without an internet connection.
-3. Optional: double-click `start_windows.bat` to run it at `http://localhost:8787`. This enables service-worker caching and browser app installation where supported.
-
-## Quick start (macOS / Linux)
-- Open `index.html` in a browser, or run `./start_mac_linux.sh` and visit `http://localhost:8787`.
+A Korean/English general-purpose guide-number calculator for film and digital cameras. It replaces the former SL03-only calculator with searchable camera and flash catalogs and selectable calculation modes.
 
 ## Features
-- Film mode: Pentax MX (1/60 s X-sync) and P30n (1/100 s X-sync), film ISO, aperture, distance-to-power and power-to-distance.
-- Digital mode: Sony ZV-1 ambient-meter workflow, direct flash calculation, and ISO inversion.
-- ZV-1 mechanical shutter sync ceiling is set to 1/2000 s based on the user's successful SL03 tests at all four power levels. Electronic shutter uses a conservative 1/100 s ceiling.
-- Four SL03 manual power levels: 1/8, 1/4, 1/2, 1/1.
-- Estimated bounce-loss compensation, EV error, recharge-time reference, local settings persistence, responsive layout and offline cache.
 
-## Calculation notes
-- Uses GN 8 at ISO 100 and the square-root relationship between guide number and flash power.
-- The selected power and ISO are rounded to the nearest available value in stop space (log2), and the resulting EV difference is displayed.
-- Shutter speed does not directly change flash exposure in the basic single-flash calculation. It is used for ambient exposure and sync-limit checks.
-- Bounce-loss compensation is an estimate selected by the user; actual bounce loss varies with room geometry and surfaces.
-- The ZV-1 1/2000 s setting is based on the user's field test with their camera/flash combination, not a general guarantee for every flash or trigger.
+- Search catalogs containing 48 camera bodies and 28 flash units, including compact, low-output on-camera models found in Korean retail and second-hand listings, with manufacturer sources and measurement conditions.
+- Calculate required flash power from distance, or distance from a selected power level.
+- Apply light-loss compensation in EV and reverse-calculate a usable ISO for digital cameras.
+- Restrict the shutter-speed selector to the verified maximum X-sync speed. Show known fixed-lens maximum apertures and minimum focusing distances; let users enter a mounted lens's widest aperture for interchangeable-lens bodies.
+- Mark catalog equipment as personal gear from the search results and add private condition notes.
+- On mobile, switch between a dedicated gear-selection view and a dedicated calculation view.
+- Export and import personal gear, custom camera and flash records, GN overrides, and lens profiles as JSON.
+- Keep user data in this browser's local storage. The app does not send entries to an account or server and does not sync between devices.
 
-No external libraries, accounts, API keys, or build tools are required.
+V100 is included, but Godox publishes its output in watt-seconds rather than a guide number. Enter a measured GN in the working-GN field to use it in the calculator. The public catalog is a source-backed selection rather than a complete list. Unverified GN, sync and aperture values remain unset instead of being guessed.
+
+## Preview
+
+Serve this folder from localhost or HTTPS. No build step or account is required.
+
