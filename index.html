@@ -1,4 +1,3 @@
-Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 <!doctype html>
 <html lang="ko">
 <head>
@@ -17,7 +16,6 @@ Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' 
     <a class="wordmark" href="#top"><span class="mark">✳</span> FLASH / FIELD</a>
     <div class="top-actions">
       <span class="top-label" data-i18n="topLabel">수동 플래시 계산 도구</span>
-      <a class="legacy-link" href="sl03.html" data-i18n="classicLink" style="font:10px var(--mono);color:var(--muted);white-space:nowrap;text-underline-offset:3px">기존 계산기</a>
       <button id="languageToggle" class="language-toggle" type="button" aria-label="Switch language">EN</button>
     </div>
   </header>
@@ -61,6 +59,8 @@ Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' 
                 <label><span data-i18n="modelLabel">모델명</span><input name="model" required maxlength="60" placeholder="FM2n"></label>
                 <label><span data-i18n="syncLabel">최고 동조 속도 (1/초)</span><input name="sync" type="number" min="1" max="8000" step="1" required placeholder="250"></label>
                 <label><span data-i18n="cameraTypeLabel">종류</span><select name="medium"><option value="film">Film</option><option value="digital">Digital</option></select></label>
+                <label><span data-i18n="lensTypeLabel">렌즈 방식</span><select name="lensType"><option value="interchangeable" data-i18n="interchangeableLens">교환식</option><option value="fixed" data-i18n="fixedLens">고정식</option></select></label>
+                <label><span data-i18n="lensMaxLabel">고정렌즈 최대 개방 조리개 (f-number)</span><input name="fixedMaxAperture" type="number" min="0.7" max="64" step="0.1" placeholder="2.8"></label>
                 <button class="button button-dark" type="submit" data-i18n="saveCamera">내 카메라로 저장</button>
               </form>
             </details>
@@ -90,25 +90,27 @@ Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' 
         <aside class="result-column">
           <div class="result-card">
             <div class="result-topline"><span data-i18n="resultLabel">계산 결과</span><span class="result-icon">↗</span></div>
-            <div class="result-value"><span id="apertureResult">f/—</span><small data-i18n="apertureResultLabel">권장 조리개</small></div>
+            <div class="result-value"><span id="apertureResult">—</span><small id="apertureResultLabel" data-i18n="apertureResultLabel">권장 출력</small></div>
             <div class="result-divider"></div>
-            <div class="result-support"><span data-i18n="workingDistanceLabel">선택 조리개에서 거리</span><strong id="distanceResult">—</strong></div>
+            <div class="result-support"><span id="distanceResultLabel" data-i18n="workingDistanceLabel">선택 조리개에서 거리</span><strong id="distanceResult">—</strong></div>
             <div class="result-support"><span data-i18n="adjustedGnLabel">ISO·출력 반영 GN</span><strong id="adjustedGn">—</strong></div>
-            <div class="formula">f-number = GN × √power × √(ISO / 100) ÷ distance</div>
+            <div class="formula">GN₁₀₀ × √(ISO / ISO₁₀₀) × √power × 2<sup>−loss EV / 2</sup></div>
           </div>
           <div id="syncNotice" class="sync-notice"></div>
           <section class="settings-card">
             <div class="settings-title"><div><p class="eyebrow" data-i18n="step02">02 / 조건</p><h3 data-i18n="shootingConditions">촬영 조건</h3></div><span class="settings-dot"></span></div>
-            <label class="field-label" for="isoInput" data-i18n="isoLabel">필름 / 센서 ISO</label>
-            <div class="input-with-unit"><input id="isoInput" type="number" min="6" max="204800" step="1" value="100"><span>ISO</span></div>
-            <label class="field-label" for="powerSelect" data-i18n="powerLabel">플래시 출력</label>
-            <select id="powerSelect" class="full-select"></select>
-            <label class="field-label" for="shutterSelect" data-i18n="shutterLabel">셔터 속도</label>
-            <select id="shutterSelect" class="full-select"></select>
+            <label class="field-label" for="calculationMode" data-i18n="calcModeLabel">계산 방식</label>
+            <select id="calculationMode" class="full-select"><option value="distance-power" data-i18n="modeDistancePower">거리 → 필요한 출력</option><option value="power-distance" data-i18n="modePowerDistance">출력 → 촬영 거리</option><option value="iso-reverse" data-i18n="modeIsoReverse">디지털 ISO 역산</option></select>
+            <div id="isoField"><label class="field-label" for="isoInput" data-i18n="isoLabel">필름 / 센서 ISO</label><div class="input-with-unit"><input id="isoInput" type="number" min="6" max="204800" step="1" value="100"><span>ISO</span></div></div>
+            <div id="powerField"><label class="field-label" for="powerSelect" data-i18n="powerLabel">플래시 출력</label><select id="powerSelect" class="full-select"></select></div>
+            <div id="shutterField"><label class="field-label" for="shutterSelect" data-i18n="shutterLabel">셔터 속도</label><select id="shutterSelect" class="full-select"></select></div>
             <div class="input-pair">
               <label><span class="field-label" data-i18n="distanceLabel">피사체 거리</span><div class="input-with-unit"><input id="distanceInput" type="number" min="0.1" max="1000" step="0.1" value="3"><span>m</span></div></label>
-              <label><span class="field-label" data-i18n="apertureLabel">조리개 (거리 계산용)</span><div class="input-with-unit"><input id="apertureInput" type="number" min="0.7" max="128" step="0.1" value="8"><span>f/</span></div></label>
+              <label><span class="field-label" data-i18n="apertureLabel">촬영 조리개</span><div class="input-with-unit"><input id="apertureInput" type="number" min="0.7" max="128" step="0.1" value="8"><span>f/</span></div></label>
             </div>
+            <div id="lensField"><label class="field-label" for="lensMaxInput" data-i18n="lensMaxLabel">렌즈 최대 개방 조리개 (최소 f-number)</label><div class="input-with-unit"><input id="lensMaxInput" type="number" min="0.7" max="64" step="0.1" placeholder="—"><span>f/</span></div><p id="lensHint" class="field-hint" data-i18n="lensHint">교환식 렌즈는 장착 렌즈의 개방 조리개를 입력하세요.</p></div>
+            <div id="gnOverrideField"><label class="field-label" for="gnInput" data-i18n="gnOverrideLabel">계산용 GN (ISO 100)</label><div class="input-with-unit"><input id="gnInput" type="number" min="0.1" max="999" step="0.1" placeholder="카탈로그 값 사용"><span>GN</span></div><p class="field-hint" data-i18n="gnOverrideHint">값을 비워 두면 카탈로그 GN을 사용합니다. 카탈로그에 GN이 없으면 직접 입력하세요.</p></div>
+            <label class="field-label" for="lightLossInput" data-i18n="lightLossLabel">광원 손실 보정 (EV)</label><div class="input-with-unit"><input id="lightLossInput" type="number" min="0" max="8" step="0.1" value="0"><span>EV</span></div>
             <p class="settings-footnote" data-i18n="settingsFootnote">계산은 플래시를 직접 발광하는 수동 노출 기준입니다. TTL 자동 노출 결과와는 다를 수 있습니다.</p>
           </section>
           <div class="sync-footnote"><span class="sync-dot"></span><p data-i18n="syncFootnote">플래시 동조는 카메라의 X 동조 속도보다 빠르지 않게 설정하세요. HSS는 호환되는 카메라와 플래시 조합에서만 사용할 수 있습니다.</p></div>
@@ -117,12 +119,12 @@ Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' 
     </section>
 
     <section class="my-gear-section">
-      <div class="section-heading"><div><p class="eyebrow" data-i18n="step03">03 / 내 장비</p><h2 data-i18n="myGearHeading">내 장비 메모</h2></div><p class="section-side-note" data-i18n="myGearSubheading">내가 가진 기기의 상태를 개인 브라우저에 기록합니다.</p></div>
+      <div class="section-heading"><div><p class="eyebrow" data-i18n="step03">03 / 내 장비</p><h2 data-i18n="myGearHeading">내 장비 메모</h2></div><div class="gear-section-actions"><p class="section-side-note" data-i18n="myGearSubheading">기기 옆 체크를 눌러 내 장비로 추가하고 메모를 남기세요.</p><div class="backup-actions"><button id="exportData" class="button button-outline" type="button" data-i18n="exportData">내 데이터 내보내기</button><label class="button button-outline import-button" for="importFile"><span data-i18n="importData">백업 가져오기</span><input id="importFile" type="file" accept="application/json,.json"></label></div></div></div>
       <div id="myGearList" class="my-gear-grid"></div>
       <div class="privacy-card"><div class="privacy-symbol">⌂</div><div><strong data-i18n="privacyHeading">내가 직접 입력한 정보는 내 기기에 저장돼요</strong><p data-i18n="privacyText">직접 등록한 카메라와 플래시, 장비 메모는 이 브라우저의 저장 공간에 보관됩니다. 계정이나 서버로 보내지 않으며 다른 기기와 자동 동기화되지 않습니다. 브라우저 데이터를 삭제하면 함께 지워질 수 있습니다.</p></div><span class="privacy-badge" data-i18n="privateBadge">이 브라우저에만</span></div>
     </section>
 
-    <footer class="footer"><span class="wordmark"><span class="mark">✳</span> FLASH / FIELD</span><p data-i18n="footerText">사양은 제조사 자료와 카메라 설명서를 기준으로 정리했습니다. 기기 상태와 플래시 호환성을 촬영 전에 확인하세요.</p><span class="version">FIELD NOTES · 01</span></footer>
+    <footer class="footer"><span class="wordmark"><span class="mark">✳</span> FLASH / FIELD</span><p data-i18n="footerText">사양은 제조사 자료와 카메라 설명서를 기준으로 정리했습니다. 기기 상태와 플래시 호환성을 촬영 전에 확인하세요.</p><span class="version">FIELD NOTES · 02</span></footer>
   </main>
   <script src="camera-data.js"></script>
   <script src="flash-data.js"></script>
