@@ -1,16 +1,31 @@
-Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 {
-  "name": "Flash / Field — Flash Calculator",
+  "name": "Flash / Field — 플래시 계산기",
   "short_name": "Flash / Field",
-  "description": "A bilingual guide-number flash calculator for film and digital cameras.",
   "lang": "ko",
+  "description": "필름·디지털 카메라 플래시 계산기 / Film and digital flash calculator",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f2eb",
   "theme_color": "#f5f2eb",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
-

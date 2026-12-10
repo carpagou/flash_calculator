@@ -36,10 +36,111 @@
   const flashPool = () => [...FLASH_CATALOG, ...customFlashes];
   const cameraById = (id) => cameraPool().find((item) => item.id === id);
   const flashById = (id) => flashPool().find((item) => item.id === id);
+
+  const toys = new Map(TOY_CAMERAS.map(item => [item.id,item]));
+  // The main camera lookup also handles gear saved from the photo picker.
+  for (const item of TOY_CAMERAS) {
+    if (CAMERA_CATALOG.some(camera => camera.id === item.id)) continue;
+    CAMERA_CATALOG.push({id:item.id, maker:item.maker, model:item.model, aliases:[item.alias || ""],
+      medium:"film", category:"Compact", lens:{type:"fixed",maxAperture:item.f,apertureFixed:true,minFocusDistanceM:item.focus},
+      sync:{type:item.noFlash ? "unknown" : "built-in"}, source:{label:item.maker,url:item.source}});
+  }
+  let previousRegular = selectedCameraId, previousToy = "kodak-snapic-a1";
+  let toyAperture;
+  let filmIso = 100, digitalIso = 100, rollChanged = false;
+  const inEnglish = (ko,en) => language === "ko" ? ko : en;
+  const toy = () => toys.get(selectedCameraId);
+  const catalogTab = () => Boolean(toy());
+  function currentIsoChoices(camera, item) {
+    if (item && item.iso && !rollChanged) return item.boxEi || [item.iso];
+    if (camera?.medium === "digital") return DIGITAL_SPEEDS.get(camera.id)?.values || DIGITAL_REFERENCE;
+    return Object.keys(FILM_SPEEDS).map(Number).filter(n=>!item || (n!==3000 && n!==20000)).sort((a,b)=>a-b);
+  }
+  function refreshIso(preferred) {
+    const camera = cameraById(selectedCameraId), item = toy(), select = $("isoInput");
+    const digital = camera?.medium === "digital", profile = DIGITAL_SPEEDS.get(camera?.id);
+    const values = currentIsoChoices(camera,item);
+    const locked = Boolean(item?.iso && !rollChanged);
+    const value = preferred ?? (locked ? item.iso : digital ? digitalIso : filmIso);
+    select.replaceChildren(...values.map(n => {
+      let label = "ISO " + n;
+      if (digital && profile && (n < profile.min || n > profile.max)) label += inEnglish(" · 확장"," · extended");
+      if (!digital && !locked && FILM_SPEEDS[n]) label += " · " + FILM_SPEEDS[n];
+      return new Option(label,String(n));
+    }));
+    select.value = String(values.includes(value) ? value : values.reduce((a,b)=>Math.abs(Math.log2(b/value)) < Math.abs(Math.log2(a/value)) ? b : a));
+    select.disabled = locked && values.length === 1;
+    $("reloadField").hidden = !item?.reload;
+    $("reloaded").checked = rollChanged;
+    $("isoHint").textContent = locked ? (item.boxEi ? inEnglish("장전 필름에 표기된 노출 지수(EI)","Rated exposure indices of the preloaded film") : inEnglish("출고 시 장전된 필름 감도","Speed of the factory-loaded film")) : digital ? (profile ? inEnglish("이 카메라의 사진 촬영 감도 · 확장값 포함","Still-photo settings for this camera, including extensions") : inEnglish("여러 바디에서 확인한 감도입니다. 내 바디에 있는 값을 고르세요.","Reference values from several cameras. Choose a setting available on yours.")) : inEnglish("장전한 필름의 포장 감도 또는 표기 EI를 고르세요.","Choose the box speed or rated EI of the loaded film.");
+  }
+  function toyDistance(item, iso) {
+    if (item.hotshoe) return [inEnglish("내장 플래시 없음","No built-in flash"),inEnglish("이 모델은 핫슈에 외장 플래시를 장착할 수 있습니다.","This model accepts an external flash on its hot shoe.")];
+    if (item.noFlash) return [inEnglish("자연광 촬영","Daylight only"),inEnglish("내장 플래시가 없어 플래시 도달 거리가 없습니다.","This camera has no built-in flash.")];
+    const stated = item.range || item.ranges?.[iso];
+    let bounds = stated, explanation = inEnglish("내장 플래시를 켰을 때의 권장 거리입니다.","Recommended subject distance with the built-in flash on.");
+    if (stated && item.fieldTest) explanation=inEnglish("촬영 리뷰에서 확인한 근접 초점 한계와 대략적인 플래시 도달 거리입니다.","Approximate range from a shooting review, bounded by the closest focusing distance and observed flash reach.");
+    if (item.observed) { bounds=item.observed; explanation=inEnglish("촬영 리뷰에서 피사체가 잘 나온 대략적인 거리입니다. 필름 감도와 주변광에 따라 달라집니다.","Approximate working distances reported in a field test. Results depend on film speed and ambient light."); }
+    if (item.manualRange) { bounds=item.manualRange; explanation=inEnglish("제품 자료에 표기된 권장 거리입니다. 감도별 범위는 따로 표기하지 않았습니다.","Range given in the product documentation. It does not specify separate ranges by ISO."); }
+    if (!bounds && item.maxRange) return [inEnglish("최대 ","Up to ")+item.maxRange+" m",inEnglish("자료에 표기된 최대 도달 거리입니다. 근거리 한계는 미공개입니다.","Published maximum flash reach. The near limit is unspecified.")];
+    if (!bounds && item.gn) {
+      const nominal = item.gn * Math.sqrt(iso/100) / (toyAperture || item.f);
+      bounds = [Math.max(item.focus || 0, nominal/Math.SQRT2),nominal*Math.SQRT2];
+      if (bounds[1] < bounds[0]) return [inEnglish("권장 거리 없음","No suitable distance"),inEnglish("이 필름에서는 계산 범위가 렌즈의 최소 초점거리보다 가깝습니다.","The estimated range falls inside the minimum focusing distance.")];
+      explanation = inEnglish("직사 플래시에서 계산 노출의 ±1 EV 이내인 예상 거리입니다.","Estimated direct-flash range within ±1 EV of the nominal exposure.");
+    }
+    if (!bounds && item.ranges && !item.autoFlash) {
+      const anchor = Object.keys(item.ranges).map(Number).reduce((a,b)=>Math.abs(Math.log2(a/iso))<Math.abs(Math.log2(b/iso))?a:b);
+      bounds = item.ranges[anchor].map(n=>n*Math.sqrt(iso/anchor));
+      bounds[0] = Math.max(item.focus || 0,bounds[0]);
+      if (bounds[1] <= bounds[0]) return [inEnglish("권장 거리 없음","No suitable distance"),inEnglish("초점을 맞출 수 있는 거리에서 플래시 광량이 부족합니다.","The flash falls short at the closest focusing distance.")];
+      explanation = inEnglish("ISO "+anchor+" 권장 거리를 고정 출력과 필름 감도에 맞춰 환산한 예상값입니다.","Estimate scaled from the published ISO "+anchor+" range, assuming fixed flash output.");
+    }
+    if (!bounds) return [inEnglish("거리 미확인","Range unavailable"),inEnglish("이 기종의 권장 거리와 가이드 넘버를 확인할 수 없습니다.","No verified recommended distance or guide number is available for this model.")];
+    const distance = n => n < 1 ? Math.round(n*100)+" cm" : Number(n.toFixed(2))+" m";
+    return [distance(bounds[0])+" – "+distance(bounds[1]),explanation];
+  }
+  function updateToy(item) {
+    $("toyResult").firstElementChild.textContent = item.externalKit ? inEnglish("동봉 플래시 촬영 거리","Included flash distance") : t("flashRange");
+    const values = toyDistance(item, Number($("isoInput").value));
+    $("toyRange").textContent = values[0];
+    $("toyRangeNote").textContent = values[1];
+    const missing = inEnglish("고정 · 수치 미확인","Fixed · value unconfirmed");
+    const data = [[inEnglish("카메라","Camera"),item.maker+" "+item.model],
+      [inEnglish("조리개","Aperture"),item.f ? "f/"+item.f : missing],
+      [inEnglish("셔터","Shutter"),item.sh ? "1/"+item.sh+" s" : missing]];
+    $("toySpecs").replaceChildren(...data.map(([label,value])=>{
+      const row=document.createElement("p"), key=document.createElement("span"), detail=document.createElement("strong");
+      key.textContent=label; detail.textContent=value; row.append(key,detail); return row;
+    }));
+    if (item.apertures) {
+      const row=$("toySpecs").children[1], choice=document.createElement("select");
+      choice.setAttribute("aria-label",inEnglish("촬영 조리개","Shooting aperture"));
+      choice.replaceChildren(...item.apertures.map(n=>new Option("f/"+n,String(n)))); choice.value=String(toyAperture || item.f);
+      choice.onchange=()=>{toyAperture=Number(choice.value); const [distance,note]=toyDistance(item,Number($("isoInput").value)); $("toyRange").textContent=distance; $("toyRangeNote").textContent=note;}; row.lastElementChild.replaceWith(choice);
+    }
+    if (item.normalShutter) $("toySpecs").append(inEnglish("일반 셔터(N) 기준","Normal shutter (N)"));
+    if (item.flashMode) $("toySpecs").append(inEnglish("플래시 ON · 일반 셔터 기준","Flash on · normal shutter mode"));
+  }
+  function syncPicker() {
+    const active = catalogTab();
+    $("calculatorGrid").classList.toggle("toy-mode",active);
+    $("regularTab").setAttribute("aria-pressed",String(!active));
+    $("toyTab").setAttribute("aria-pressed",String(active));
+    $("mediumFilter").hidden=active;
+    $("toyResult").hidden=!active;
+    $("toySpecs").hidden=!active;
+  }
+
   function selectCamera(id, setMediumFilter=false) {
     const previousCamera = cameraById(selectedCameraId);
     const previousBuiltinFlashId = previousCamera?.internalFlash?.flashId;
+    if (toy()) previousToy = selectedCameraId; else previousRegular = selectedCameraId;
+    const changed = selectedCameraId !== id;
+    if (changed) { rollChanged = false; toyAperture=toys.get(id)?.f; }
     selectedCameraId = id;
+    syncPicker();
+    refreshIso(changed && toy() ? toy().iso || toy().defaultIso || filmIso : (changed ? undefined : Number($("isoInput").value) || undefined));
     const camera = cameraById(id);
     if (setMediumFilter && camera?.medium) $("mediumFilter").value = camera.medium;
     const nextBuiltinFlashId = camera?.internalFlash?.flashId;
@@ -77,18 +178,23 @@
     document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
     $("languageToggle").textContent = language === "ko" ? "EN" : "한글";
     $("languageToggle").setAttribute("aria-label", language === "ko" ? "Switch language to English" : "한국어로 변경");
+    syncPicker(); refreshIso(Number($("isoInput").value) || undefined);
     renderCameras(); renderFlashes(); renderGear(); updatePowerOptions(); updateResults();
   }
 
   function renderCameras() {
     const needle = $("cameraSearch").value.trim().toLocaleLowerCase();
     const medium = $("mediumFilter").value;
-    const matches = cameraPool().filter((camera) => (medium === "all" || camera.medium === medium) && (!needle || cameraSearchText(camera).includes(needle)));
+    const matches = cameraPool().filter((camera) => (catalogTab() ? toys.has(camera.id) : !toys.has(camera.id) || Boolean(needle)) && (catalogTab() || medium === "all" || camera.medium === medium) && (!needle || cameraSearchText(camera).includes(needle)));
     $("cameraResults").innerHTML = matches.length ? matches.map((camera) => {
       const owned = ownedRecord("camera", camera.id);
       const sync = camera.sync?.type === "speed" ? `1/${camera.sync.denominator}` : camera.sync?.type === "all" ? "ALL" : "—";
       const type = camera.medium === "digital" ? t("digitalShort") : t("filmShort");
       const checked = owned ? "checked" : "";
+      if (catalogTab()) {
+        const item = toys.get(camera.id), col = item.picture % 5, row = Math.floor(item.picture / 5), rows = Math.ceil(TOY_CAMERAS.length / 5);
+        return `<div class="photo-cell"><button class="photo-option" type="button" role="option" aria-selected="${camera.id === selectedCameraId}" data-camera-id="${item.id}"><span class="product-photo" style="background-size:500% ${rows*100}%;background-position:${col*25}% ${row*100/(rows-1)}%"></span><strong>${escapeHtml(item.maker)} ${escapeHtml(item.model)}</strong></button><label class="photo-save"><input type="checkbox" data-own-camera="${item.id}" aria-label="${t("addToMyGear")}" ${checked}> ${t("myGearBadge")}</label></div>`;
+      }
       return `<div class="gear-option-row"><button class="gear-option" type="button" role="option" aria-selected="${camera.id === selectedCameraId}" data-camera-id="${escapeHtml(camera.id)}"><strong>${escapeHtml(camera.maker)} ${escapeHtml(camera.model)}</strong><small>${type} · ${escapeHtml(categoryLabel(camera.category))}</small><span class="option-sync">${sync}</span></button><label class="gear-save-toggle ${owned ? "is-owned" : ""}" title="${owned ? t("removeFromMyGear") : t("addToMyGear")}"><input type="checkbox" data-own-camera="${escapeHtml(camera.id)}" aria-label="${owned ? t("removeFromMyGear") : t("addToMyGear")}" ${checked}><span>${owned ? "✓" : "+"}</span></label></div>`;
     }).join("") : `<p class="empty-results">${t("noCameraResults")}</p>`;
     $("cameraResults").querySelectorAll("[data-camera-id]").forEach((button) => button.addEventListener("click", () => selectCamera(button.dataset.cameraId)));
@@ -100,6 +206,12 @@
     const camera = cameraById(selectedCameraId);
     if (!camera) { $("cameraDetail").innerHTML = ""; return; }
     const owned = ownedRecord("camera", camera.id);
+    const item = toy();
+    if (item) {
+      const source = (url,label) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+      $("cameraDetail").innerHTML = `<strong>${escapeHtml(item.maker)} ${escapeHtml(item.model)}</strong><p>${source(item.source,inEnglish("제품 정보","Product information"))} · ${source(item.photoCredit,inEnglish("사진 출처","Photo credit"))} ${item.spec ? " · "+source(item.spec,inEnglish("셔터·조리개","Shutter / aperture")) : ""} ${item.guide ? " · "+source(item.guide,inEnglish("촬영 사양","Shooting guide")) : ""}</p>`;
+      return;
+    }
     const notes = localized(camera.notes);
     const source = camera.source ? `<a href="${escapeHtml(camera.source.url)}" target="_blank" rel="noopener noreferrer">${t("source")}: ${escapeHtml(camera.source.label)} ↗</a>` : "";
     const status = camera.status === "needs-confirmation" ? `<span class="status-warning">${t("needsConfirmation")}</span> · ` : "";
@@ -126,6 +238,7 @@
     $("lensHint").textContent = lens.type === "fixed" ? (fixedValue ? t("lensFixedHint") : t("lensNoSpecHint")) : t("lensHint");
     const workingAperture = $("apertureInput");
     const fixedAperture = lens.apertureFixed && fixedValue ? fixedValue : 0;
+    workingAperture.disabled = Boolean(toy());
     workingAperture.readOnly = fixedAperture > 0;
     workingAperture.min = value || 0.7;
     if (fixedAperture) workingAperture.value = fixedAperture;
@@ -208,6 +321,9 @@
     if (!select) return;
     const previous = Number(select.value) || 1/60;
     const camera = cameraById(selectedCameraId);
+    const fixed = toy();
+    select.disabled = Boolean(fixed);
+    if (fixed) { select.replaceChildren(new Option(fixed.sh ? "1/"+fixed.sh+" s" : "—",fixed.sh ? String(1/fixed.sh) : "")); return; }
     const syncLimit = camera?.sync?.type === "speed" ? 1 / Number(camera.sync.denominator) : 0;
     const allowed = shutterValues.filter((denominator) => !syncLimit || 1/denominator >= syncLimit - 1e-9);
     select.innerHTML = allowed.map((denominator) => `<option value="${1/denominator}">${denominator === 1 ? "1 s" : `1/${denominator} s`}</option>`).join("");
@@ -263,7 +379,6 @@
     const suffix = difference < 0.005 ? "0.00 EV" : `${difference.toFixed(2)} EV ${t(differenceEv > 0 ? "darker" : "brighter")}`;
     return `${t("exactApertureLabel")} f/${exact.toFixed(2)} · ${t("roundedApertureLabel")} f/${Number(rounded.toFixed(1))} · ${t("roundingDifferenceLabel")} ${suffix}`;
   };
-  const ISO_STEPS = [80,100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,8000,10000,12800];
   const nearest = (target,list) => list.reduce((best,value)=>Math.abs(Math.log2(value/target))<Math.abs(Math.log2(best/target))?value:best,list[0]);
   const nearestPowerOption = (target) => [...$("powerSelect").options].map((option)=>Number(option.value)).reduce((best,value)=>Math.abs(Math.log2(value/target))<Math.abs(Math.log2(best/target))?value:best,1);
   function neededPowerBelowMinimum(flash,aperture,distance,baseGn,iso,isoBase) {
@@ -284,12 +399,14 @@
     const grid = $("calculatorGrid");
     const selected = view === "calculate" ? "calculate" : "gear";
     grid.dataset.mobileView = selected;
+    document.body.dataset.mobileView = selected;
     $("mobileGearTab").setAttribute("aria-pressed",String(selected === "gear"));
     $("mobileCalculateTab").setAttribute("aria-pressed",String(selected === "calculate"));
     if (window.matchMedia("(max-width: 620px)").matches) $("calculatorHeading").scrollIntoView({behavior:"smooth",block:"start"});
   }
   function updateResults() {
     updateModeUI();
+    if (toy()) { updateToy(toy()); return; }
     const camera = cameraById(selectedCameraId);
     const flash = flashById(selectedFlashId);
     const notice = $("syncNotice");
@@ -308,6 +425,7 @@
     const lens = camera?.lens || {type:"interchangeable"};
     const minimumFocus = lens.type === "fixed" ? (Number(lens.minFocusDistanceM) || 0) : 0;
     const maxOpen = lens.type === "fixed" && Number(lens.maxAperture) ? Number(lens.maxAperture) : Number(lensProfiles[camera?.id]?.maxAperture || lens.maxAperture || 0);
+    $("apertureResult").textContent = $("distanceResult").textContent = $("adjustedGn").textContent = "—";
     if (!flash || !gn || (!isoReverse && !iso) || !distance || !aperture) {
       $("apertureResult").textContent = "—"; $("distanceResult").textContent = "—"; $("adjustedGn").textContent = "—";
       if (flash && !gn) { notice.textContent = t("noGn"); notice.classList.add("visible","error"); }
@@ -330,6 +448,8 @@
       $("distanceResultLabel").textContent = t("distanceAtPower");
       $("distanceResult").textContent = `${(effectiveGn/aperture).toFixed(2)} m`;
       $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m · ${needed>1 ? "over range" : `${(Math.log2(chosen/Math.max(needed,1e-9))).toFixed(2)} EV`}`;
+      const delta = Math.log2(chosen / needed);
+      $("precisionNote").textContent = inEnglish("계산 출력 ","Calculated output ") + (needed * 100).toLocaleString(language,{maximumSignificantDigits:4}) + "% · " + (delta > 0 ? "+" : "") + delta.toFixed(2) + " EV";
       if (needed > 1) { notice.textContent = t("insufficientPower"); notice.classList.add("visible","error"); }
     } else if (mode === "power-distance") {
       effectiveGn = baseGn * Math.sqrt(iso / isoBase) * Math.sqrt(powerFraction);
@@ -342,7 +462,7 @@
       $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m`;
     } else {
       const exactIso = isoBase * Math.pow(aperture * distance / (baseGn * Math.sqrt(powerFraction)),2);
-      actualIso = nearest(exactIso,ISO_STEPS);
+      actualIso = currentIsoChoices(camera).reduce((a,b) => Math.abs(Math.log2(b/exactIso)) < Math.abs(Math.log2(a/exactIso)) ? b : a);
       effectiveGn = baseGn * Math.sqrt(actualIso / isoBase) * Math.sqrt(powerFraction);
       $("apertureResult").textContent = `ISO ${Math.round(exactIso)}`;
       $("apertureResultLabel").textContent = t("calculatedISO");
@@ -391,6 +511,12 @@
     } catch { alert(t("backupInvalid")); }
   }
 
+  Object.assign(dict.ko,{regularCameras:"일반 카메라",toyCameras:"일회용 / 토이 카메라",flashRange:"내장 플래시 촬영 거리",reloaded:"필름을 새로 장전했어요",installApp:"앱 설치"});
+  Object.assign(dict.en,{regularCameras:"General cameras",toyCameras:"Single-use / toy",flashRange:"Built-in flash distance",reloaded:"I loaded a new roll",installApp:"Install app"});
+  $("toyTab").onclick = () => { if (!toy()) { $("cameraSearch").value=""; selectCamera(previousToy); } };
+  $("regularTab").onclick = () => { if (toy()) { $("cameraSearch").value=""; selectCamera(previousRegular,true); } };
+  $("reloaded").onchange = () => { rollChanged=$("reloaded").checked; refreshIso(rollChanged ? filmIso : toy().iso); updateResults(); };
+  $("isoInput").addEventListener("change",()=>{ if (cameraById(selectedCameraId)?.medium === "digital") digitalIso=Number($("isoInput").value); else if (!toy()?.iso || rollChanged) filmIso=Number($("isoInput").value); updateResults(); });
   $("languageToggle").addEventListener("click", () => { language = language === "ko" ? "en" : "ko"; write(STORAGE.language, language); applyLanguage(); });
   $("mobileGearTab").addEventListener("click",()=>setMobileView("gear"));
   $("mobileCalculateTab").addEventListener("click",()=>setMobileView("calculate"));
@@ -436,5 +562,19 @@
 
   fillShutterOptions();
   applyLanguage();
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+  let installPrompt;
+  const install = $("installApp"), hint = $("installHelp");
+  const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  install.hidden = standalone();
+  window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); installPrompt=event; hint.hidden=true; });
+  window.addEventListener("appinstalled", () => { installPrompt=null; install.hidden=true; hint.hidden=true; });
+  install.onclick = async () => {
+    if (installPrompt) { const prompt=installPrompt; installPrompt=null; await prompt.prompt(); await prompt.userChoice; return; }
+    hint.hidden=!hint.hidden;
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+    hint.textContent=ios ? inEnglish("Safari 공유 메뉴에서 ‘홈 화면에 추가’를 선택하세요.","In Safari, open Share and choose Add to Home Screen.") : inEnglish("Chrome 메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 이전 버전이 열려 있다면 새로고침하세요.","In Chrome, open the menu and choose Install app or Add to Home screen. Refresh if an older version is open.");
+  };
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(error=>console.warn("Offline registration failed",error));
+  }
 })();

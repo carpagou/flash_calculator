@@ -15,3 +15,46 @@
   #calculatorHeading{scroll-margin-top:10px}
 }
  .precision-note{display:block;margin:-2px 0 7px;color:#c2c4b8;font-size:9px;line-height:1.5;text-align:right;letter-spacing:0;text-transform:none}
+
+[hidden]{display:none!important}
+.catalog-tabs{display:flex;gap:6px;margin-bottom:12px}
+.catalog-tabs button{border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:3px;padding:7px 12px;font-size:13px}
+.catalog-tabs [aria-pressed="true"]{background:#3f654c;color:white;border-color:#3f654c}
+.result-column{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+#installApp{padding:0 10px}
+#installHelp{margin:0;padding:10px clamp(18px,6.6vw,100px);background:var(--sage);font-size:13px}
+#reloadField{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px}
+#toySpecs{border-top:1px solid var(--line);margin-top:14px;color:var(--muted);font-size:12px}
+#toySpecs p{display:flex;justify-content:space-between;gap:1em;margin:8px 0}
+#toySpecs strong{color:var(--ink);text-align:right}
+#toyRange{display:block;color:var(--yellow);font:700 clamp(24px,4vw,38px)/1.2 var(--display);margin:12px 0}
+#toyRangeNote{color:#e2e4d9;font-size:13px;margin:0}
+.toy-mode #cameraResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:370px;overflow:auto;align-items:start}
+.photo-cell{min-width:0;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:#fff}
+.photo-cell:has([aria-selected="true"]){outline:2px solid var(--green);outline-offset:-2px}
+.photo-option{display:block;width:100%;padding:4px;background:transparent;border:0;text-align:left;color:var(--ink)}
+.photo-option strong{display:block;padding:2px 4px;line-height:1.25;font-size:12px;min-height:34px}
+.product-photo{display:block;width:100%;aspect-ratio:3/2;background-image:url("toy-photos.jpg");background-repeat:no-repeat}
+.photo-save{display:flex;gap:4px;align-items:center;padding:2px 7px 6px;color:var(--muted);font-size:10px}
+.photo-save input{margin:0;accent-color:var(--green)}
+.toy-mode .flash-picker,.toy-mode .camera-picker .add-panel,.toy-mode .sync-footnote,.toy-mode #syncNotice,.toy-mode .result-card:not(#toyResult),
+.toy-mode .settings-card> :not(.settings-title):not(#isoField):not(#toySpecs){display:none}
+.gear-save-toggle{position:relative}
+#isoInput{max-width:100%;min-width:0}
+@media(max-width:620px){
+  .hero{display:block;min-height:0;padding:16px 0}.hero-art,.hero-tags,.hero .eyebrow{display:none}
+  .hero h1{font-size:25px}.hero h1 br{display:none}.hero-intro{margin:6px 0 0}
+  .topbar{height:48px}.top-actions{gap:8px}.calculator-section,.my-gear-section{padding:16px 0}
+  .section-heading{margin-bottom:10px;gap:4px}.section-heading .eyebrow{margin-bottom:4px}
+  .section-heading h2{font-size:22px}.result-column,.gear-column{gap:10px}
+  .result-card{padding:16px;min-height:0}.privacy-card{margin-top:10px;padding:12px}.footer{padding:10px 0 max(10px,env(safe-area-inset-bottom));margin:0}
+  .footer p{margin:0}.mobile-view-switch{padding:4px 0;margin-bottom:8px}
+  .toy-mode #cameraResults{grid-template-columns:repeat(2,minmax(0,1fr));max-height:44svh}
+  .my-gear-section details>summary{cursor:pointer;font-weight:700}
+  .my-gear-section details[open]>summary{margin-bottom:10px}
+}
+
+#toySpecs select{border:1px solid var(--line);border-radius:2px;background:var(--white);color:var(--ink);padding:3px 8px}
+@media(max-width:620px){
+  body[data-mobile-view="calculate"] .my-gear-section{display:none}
+}

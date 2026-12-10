@@ -5,20 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="필름과 디지털 카메라, 수동 플래시를 위한 범용 가이드 넘버 계산기">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="./manifest.webmanifest?v=field10-1">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>Flash / Field — 플래시 계산기</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=field10-1">
 </head>
 <body>
   <header class="topbar">
     <a class="wordmark" href="#top"><span class="mark">✳</span> FLASH / FIELD</a>
     <div class="top-actions">
+      <button type="button" class="language-toggle" id="installApp" data-i18n="installApp">앱 설치</button>
       <span class="top-label" data-i18n="topLabel">수동 플래시 계산 도구</span>
       <button id="languageToggle" class="language-toggle" type="button" aria-label="Switch language">EN</button>
     </div>
   </header>
+  <p id="installHelp" role="status" hidden></p>
 
   <main id="top">
     <section class="hero">
@@ -49,6 +51,7 @@
         <div id="gearColumn" class="gear-column">
           <section class="gear-picker camera-picker">
             <div class="picker-heading"><span class="step-number">A</span><div><h3 data-i18n="cameraHeading">카메라 바디</h3><p data-i18n="cameraSubheading">필름 · 디지털 · RF</p></div></div>
+            <div class="catalog-tabs"><button id="regularTab" type="button" aria-pressed="true" data-i18n="regularCameras">일반 카메라</button><button id="toyTab" type="button" aria-pressed="false" data-i18n="toyCameras">일회용 / 토이 카메라</button></div>
             <div class="search-row">
               <input id="cameraSearch" type="search" autocomplete="off" data-i18n-placeholder="cameraSearchPlaceholder" placeholder="모델명이나 제조사 검색">
               <select id="mediumFilter" aria-label="Camera type"><option value="film" selected data-i18n="film">Film</option><option value="digital" data-i18n="digital">Digital</option><option value="all" data-i18n="allTypes">All</option></select>
@@ -93,21 +96,12 @@
         </div>
 
         <aside id="resultColumn" class="result-column">
-          <div class="result-card">
-            <div class="result-topline"><span data-i18n="resultLabel">계산 결과</span><span class="result-icon">↗</span></div>
-            <div class="result-value"><span id="apertureResult">—</span><small id="apertureResultLabel" data-i18n="apertureResultLabel">권장 출력</small></div>
-            <div class="result-divider"></div>
-            <div class="result-support"><span id="distanceResultLabel" data-i18n="workingDistanceLabel">선택 조리개에서 거리</span><strong id="distanceResult">—</strong></div>
-            <small id="precisionNote" class="precision-note" aria-live="polite"></small>
-            <div class="result-support"><span data-i18n="adjustedGnLabel">ISO·출력 반영 GN</span><strong id="adjustedGn">—</strong></div>
-            <div class="formula">GN₁₀₀ × √(ISO / ISO₁₀₀) × √power × 2<sup>−loss EV / 2</sup></div>
-          </div>
-          <div id="syncNotice" class="sync-notice"></div>
           <section class="settings-card">
             <div class="settings-title"><div><p class="eyebrow" data-i18n="step02">02 / 조건</p><h3 data-i18n="shootingConditions">촬영 조건</h3></div><span class="settings-dot"></span></div>
             <label class="field-label" for="calculationMode" data-i18n="calcModeLabel">계산 방식</label>
             <select id="calculationMode" class="full-select"><option value="distance-power" data-i18n="modeDistancePower">거리 → 필요한 출력</option><option value="power-distance" data-i18n="modePowerDistance">출력 → 촬영 거리</option><option value="iso-reverse" data-i18n="modeIsoReverse">디지털 ISO 역산</option></select>
-            <div id="isoField"><label class="field-label" for="isoInput" data-i18n="isoLabel">필름 / 센서 ISO</label><div class="input-with-unit"><input id="isoInput" type="number" min="6" max="204800" step="1" value="100"><span>ISO</span></div></div>
+            <div id="isoField"><label class="field-label" for="isoInput" data-i18n="isoLabel">필름 / 센서 ISO</label><select id="isoInput" class="full-select" aria-describedby="isoHint"></select><p id="isoHint" class="field-hint"></p><label id="reloadField" hidden><input type="checkbox" id="reloaded"><span data-i18n="reloaded">필름을 새로 장전했어요</span></label></div>
+            <div id="toySpecs" hidden></div>
             <div id="powerField"><label class="field-label" for="powerSelect" data-i18n="powerLabel">플래시 출력</label><select id="powerSelect" class="full-select"></select></div>
             <div id="shutterField"><label class="field-label" for="shutterSelect" data-i18n="shutterLabel">셔터 속도</label><select id="shutterSelect" class="full-select"></select></div>
             <div class="input-pair">
@@ -120,6 +114,17 @@
             <p class="settings-footnote" data-i18n="settingsFootnote">계산은 플래시를 직접 발광하는 수동 노출 기준입니다. TTL 자동 노출 결과와는 다를 수 있습니다.</p>
           </section>
           <div class="sync-footnote"><span class="sync-dot"></span><p data-i18n="syncFootnote">플래시 동조는 카메라의 X 동조 속도보다 빠르지 않게 설정하세요. HSS는 호환되는 카메라와 플래시 조합에서만 사용할 수 있습니다.</p></div>
+          <div class="result-card">
+            <div class="result-topline"><span data-i18n="resultLabel">계산 결과</span><span class="result-icon">↗</span></div>
+            <div class="result-value"><span id="apertureResult">—</span><small id="apertureResultLabel" data-i18n="apertureResultLabel">권장 출력</small></div>
+            <div class="result-divider"></div>
+            <div class="result-support"><span id="distanceResultLabel" data-i18n="workingDistanceLabel">선택 조리개에서 거리</span><strong id="distanceResult">—</strong></div>
+            <small id="precisionNote" class="precision-note" aria-live="polite"></small>
+            <div class="result-support"><span data-i18n="adjustedGnLabel">ISO·출력 반영 GN</span><strong id="adjustedGn">—</strong></div>
+            <div class="formula">GN₁₀₀ × √(ISO / ISO₁₀₀) × √power × 2<sup>−loss EV / 2</sup></div>
+          </div>
+          <div id="syncNotice" class="sync-notice"></div>
+          <section id="toyResult" class="result-card" aria-live="polite" hidden><div class="result-topline" data-i18n="flashRange">내장 플래시 촬영 거리</div><strong id="toyRange"></strong><p id="toyRangeNote"></p></section>
         </aside>
       </div>
     </section>
@@ -132,8 +137,10 @@
 
     <footer class="footer"><span class="wordmark"><span class="mark">✳</span> FLASH / FIELD</span><p data-i18n="footerText">사양은 제조사 자료와 카메라 설명서를 기준으로 정리했습니다. 기기 상태와 플래시 호환성을 촬영 전에 확인하세요.</p><span class="version">FIELD NOTES · 03</span></footer>
   </main>
-  <script src="camera-data.js"></script>
-  <script src="flash-data.js"></script>
-  <script src="app.js?v=20261209-expanded-catalog"></script>
+  <script src="camera-data.js?v=field10-1"></script>
+  <script src="flash-data.js?v=field10-1"></script>
+  <script src="sensitivity-data.js?v=field10-1"></script>
+  <script src="toy-data.js?v=field10-1"></script>
+  <script src="app.js?v=field10-1"></script>
 </body>
 </html>
