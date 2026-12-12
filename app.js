@@ -534,14 +534,170 @@
     if (Math.abs(ev) < 0.005) return "0.00 EV";
     return `${ev > 0 ? "+" : ""}${ev.toFixed(2)} EV`;
   }
-  function aperturePrecisionText(exact) {
-    const rounded = roundedApertureValue(exact);
-    const calculated = `${t("exactApertureLabel")} f/${exact.toFixed(2)}`;
-    if (!Number.isFinite(rounded)) return `${calculated} · ${t("outsideApertures")}`;
-    const ev = 2 * Math.log2(exact / rounded);
-    const direction = Math.abs(ev) < 0.005 ? "" : " " + t(ev > 0 ? "brighter" : "darker");
-    return `${calculated} · ${t("roundedApertureLabel")} f/${rounded} · ${t("roundingDifferenceLabel")} ${signedEv(ev)}${direction}`;
+  // Show only the limitations that apply to the current result. Numeric results
+  // and manufacturer ranges stay separate from the explanatory text.
+  function toyCautions(item, add) {
+    const iso = Number($("isoInput").value);
+    const {byIso, max, reference} = item.flashRange;
+    const unknown = byIso && !byIso[iso];
+    if (unknown) {
+      add("ISO " + iso + "의 촬영 거리는 확인되지 않았습니다. 다른 ISO의 거리를 그대로 적용하지 마세요.",
+          "No range is verified for ISO " + iso + ". Do not use the distances listed for other speeds.");
+    } else if (!item.iso && !byIso) {
+      add("ISO별 거리 자료가 없어 감도를 바꿔도 표시 거리는 같습니다. 실제 도달 거리는 달라질 수 있습니다.",
+          "No range by ISO is available. Changing ISO leaves the displayed distance unchanged, but actual reach can vary.");
+    } else if (item.iso && !rollChanged) {
+      add("출고 필름 ISO " + item.iso + " 기준입니다. 다른 필름에는 이 거리가 맞지 않을 수 있습니다.",
+          "Based on the original ISO " + item.iso + " film. Other film speeds may need a different distance.");
+    } else if (reference) {
+      add("총판이 제시한 ISO " + iso + " 참고 범위입니다. 장전한 필름 감도를 확인하세요.",
+          "This is the distributor’s range for ISO " + iso + ". Check the speed of the loaded film.");
+    } else {
+      add("장전한 필름이 ISO " + iso + "인지 확인하세요. 감도가 다르면 적정 거리가 달라집니다.",
+          "Check that ISO " + iso + " film is loaded. A different speed changes the working distance.");
+    }
+    if (max) add("최대 도달 거리만 알려져 있습니다. 가까운 피사체는 너무 밝게 찍힐 수 있습니다.",
+                 "Only the maximum reach is documented. Nearby subjects may be overexposed.");
+    if (item.apertures) add("표시 거리는 조리개를 바꿔도 그대로입니다. 선택한 조리개와 동봉 플래시의 거리표를 대조하세요.",
+                            "The displayed range does not adjust for aperture. Check the included flash chart for your chosen f-number.");
+    add("필름 상태와 주변광, 피사체의 반사율에 따라 밝기가 달라집니다. 플래시 충전을 확인하세요.",
+        "Film condition, ambient light and subject reflectivity affect brightness. Wait for the flash to charge.");
+    return unknown;
   }
+
+  function manualCautions(camera, flash, add) {
+    const override = $("gnInput").value !== "";
+    const hasLoss = Number($("lightLossInput").value) > 0;
+    if (override) add("직접 입력한 GN을 사용합니다. ISO 100·미터 기준으로 환산한 값인지 확인하세요.",
+                      "Using your GN. Check that it is in meters at ISO 100.");
+    if (camera) {
+      if (flash?.power?.partial) add("자료에서 확인된 출력 단계만 표시합니다. 카메라의 실제 설정을 확인하세요.",
+                                     "Only documented power levels are listed. Check the setting on the camera.");
+      add("내장 플래시의 수동 발광 기준입니다. 자동 조광에서는 피사체 반사율에 따라 출력이 달라집니다.",
+          "Assumes manual built-in flash. Automatic metering adjusts output to subject reflectivity.");
+      add("근거리에서는 렌즈나 후드가 빛을 가릴 수 있습니다. 주변광도 노출에 영향을 줍니다.",
+          "The lens or hood may block the flash at close range. Ambient light also affects exposure.");
+    } else {
+      add("플래시 줌과 리플렉터에 따라 GN이 달라집니다. 플래시에서 피사체까지의 거리를 사용하세요.",
+          "Flash zoom and reflectors affect GN. Measure from the flash to the subject.");
+      add(hasLoss
+          ? "입력한 광량 손실만 반영합니다. 바운스·디퓨저의 실제 손실과 다를 수 있습니다."
+          : "바운스·디퓨저 사용 시 광량이 줄 수 있습니다. 손실을 확인해 EV를 보정하세요.",
+          hasLoss
+          ? "Only the entered light loss is applied. Actual bounce or diffuser loss may differ."
+          : "Bounce and diffusers can reduce output. Check the loss and adjust EV.");
+      add("수동 직사광 기준입니다. 주변광, TTL 자동 조광, 고속 동조(HSS)는 반영하지 않습니다.",
+          "Assumes direct manual flash. Ambient light, TTL metering and high-speed sync (HSS) are excluded.");
+      const type = $("shutterType").value;
+      if (type === "electronic" || type === "efcs") add(t(type === "electronic" ? "electronicHint" : "firstCurtainHint"));
+      if ($("externalShutter").value && !$("maxSyncDenominator").value) {
+        add("카메라의 최대 동조속도를 입력해야 선택한 셔터 속도를 검사할 수 있습니다.",
+            "Enter the camera’s maximum sync speed to check your shutter speed.");
+      }
+    }
+    const power = flash?.power;
+    if (power?.profiles?.length) {
+      add("출력 간격 설정을 플래시 본체와 맞추세요. 간격이 다르면 권장 출력을 선택하지 못할 수 있습니다.",
+          "Match the power step setting to the flash. Otherwise the recommended level may be unavailable.");
+    }
+    if (camera && hasLoss) {
+      add("입력한 광량 손실만 반영합니다. 실제 빛이 가려지는 정도와 다를 수 있습니다.",
+          "Only the entered light loss is applied. Actual light obstruction may differ.");
+    }
+    if (power?.minDenominator > 1 && !power.stepEv && !power.segments?.length && !power.denominators) {
+      add("중간 출력 단계가 미확인이라 최대·최소 출력만 사용합니다.",
+          "Intermediate levels are unverified. Only maximum and minimum power are used.");
+    }
+    const medium = camera?.medium || externalMedium();
+    if (medium === "film") {
+      add("장전한 필름의 ISO와 상태를 확인하세요. ISO 역산값은 참고용입니다.",
+          "Check the speed and condition of the loaded film. A calculated ISO is for reference only.");
+    } else if (medium === "digital") {
+      add("자동 ISO를 켜면 촬영 감도가 달라질 수 있습니다. 카메라의 실제 ISO를 확인하세요.",
+          "Auto ISO may change sensitivity. Check the actual ISO on the camera.");
+    } else if ($("calculationMode").value === "iso-reverse") {
+      add("가까운 ISO는 목록에서 고른 값입니다. 카메라 또는 장전한 필름과 맞는지 확인하세요.",
+          "The nearest ISO comes from the list. Check it against your camera or loaded film.");
+    }
+  }
+
+  function renderCautions(camera, flash, referenceOnly) {
+    const item = toy();
+    const notes = [];
+    const add = (ko, en) => notes.push(en === undefined ? ko : inEnglish(ko, en));
+    let title;
+    if (item) {
+      const unknown = toyCautions(item, add);
+      title = unknown ? inEnglish("주의 · 선택한 ISO의 거리 미확인", "Caution · Range unknown at this ISO")
+                      : inEnglish("주의 · 촬영 거리는 참고값입니다", "Caution · Flash range is a guide");
+    } else if (referenceOnly) {
+      title = inEnglish("주의 · 내장 플래시 참고 사양", "Caution · Built-in flash reference");
+      if (flash.manualMode === false) {
+        add("자동 조광 전용입니다. 주변광과 피사체 반사율에 따라 실제 출력이 달라집니다.",
+            "Automatic output only. Ambient light and subject reflectivity can change flash output.");
+      } else {
+        add(flash.manualMode ? "수동 출력 단계가 확인되지 않아 적정 거리와 출력을 계산하지 않습니다."
+                             : "조광 방식이 확인되지 않아 적정 거리와 출력을 계산하지 않습니다.",
+            flash.manualMode ? "Manual power levels are unverified. No working distance or power is calculated."
+                             : "Flash control is unverified. No working distance or power is calculated.");
+      }
+      add("표기된 GN과 거리 자료는 해당 감도와 촬영 조건에서만 참고하세요.",
+          "Use the listed GN and any distance guidance only at the stated ISO and shooting conditions.");
+    } else {
+      title = inEnglish("주의 · 실제 노출은 달라질 수 있습니다", "Caution · Actual exposure may vary");
+      manualCautions(camera, flash, add);
+    }
+    const heading = $("cautionTitle"), list = $("cautionList");
+    if (heading.textContent === title && list.children.length === notes.length &&
+        notes.every((note, i) => list.children[i].textContent === note)) return;
+    heading.textContent = title;
+    list.replaceChildren(...notes.map(note => {
+      const li = document.createElement("li");
+      li.textContent = note;
+      return li;
+    }));
+  }
+
+  function exposureDifference(label, ev) {
+    if (Math.abs(ev) < 0.005) return "";
+    const effect = ev > 0 ? inEnglish("밝아짐", "brighter") : inEnglish("어두워짐", "darker");
+    return label + " " + signedEv(ev) + " (" + effect + ")";
+  }
+
+  function showPrecision(text, differences) {
+    const note = $("precisionNote");
+    const changes = differences.filter(Boolean);
+    note.textContent = text;
+    if (changes.length) {
+      const mark = document.createElement("strong");
+      mark.textContent = changes.join(" · ");
+      note.append(mark);
+    }
+  }
+
+  function showAperturePrecision(exact, extra, maxOpen) {
+    const rounded = roundedApertureValue(exact);
+    const details = [t("exactApertureLabel") + " f/" + exact.toFixed(2)];
+    const changes = [];
+    if (extra.outside) changes.push(inEnglish("계산 ISO가 선택 가능한 감도 범위를 벗어납니다.",
+                                             "Calculated ISO is outside the available range."));
+    if (Number.isFinite(rounded)) {
+      details.push(t("roundedApertureLabel") + " f/" + rounded);
+      const ev = 2 * Math.log2(exact / rounded);
+      const difference = exposureDifference(t("roundingDifferenceLabel"), ev);
+      if (difference) changes.push(difference);
+      else details.push(t("roundingDifferenceLabel") + " " + signedEv(ev));
+    } else changes.push(t("outsideApertures"));
+    if (maxOpen && (exact < maxOpen - 0.01 || rounded < maxOpen - 0.01)) {
+      changes.push(inEnglish("렌즈의 최대 개방 f/" + maxOpen + "보다 넓은 조리개가 필요합니다.",
+                             "The required aperture is wider than the lens maximum of f/" + maxOpen + "."));
+    }
+    const other = exposureDifference(extra.label, extra.ev);
+    if (other) changes.push(other);
+    else details.push(extra.label + " " + signedEv(extra.ev));
+    showPrecision(details.join(" · "), changes);
+  }
+
   function updateExternalShutter() {
     const notice = $("shutterNotice");
     if (selectedCameraId !== null) {
@@ -597,6 +753,11 @@
     const referenceOnly = Boolean(!toy() && linked && !(linked.manualMode && linked.power));
     $("calculatorGrid").classList.toggle("builtin-reference", referenceOnly);
     $("builtinReference").hidden = !referenceOnly;
+    renderCautions(body, linked || flashById(selectedFlashId), referenceOnly);
+    $("precisionNote").textContent = "";
+    const notice = $("syncNotice");
+    notice.className = "sync-notice";
+    notice.textContent = "";
     if (referenceOnly) {
       $("shutterField").hidden = !linked.manualMode || body.sync?.type !== "speed";
       $("referenceTitle").textContent = builtinControlLabel(linked);
@@ -608,17 +769,12 @@
       $("referenceLink").href = linked.referenceUrl || linked.source.url;
       $("referenceLink").textContent = inEnglish("제조사 자료", "Manufacturer reference") + " ↗";
       for (const id of ["apertureResult","distanceResult","adjustedGn"]) $(id).textContent = "—";
-      $("precisionNote").textContent = "";
-      $("syncNotice").className = "sync-notice";
-      $("syncNotice").textContent = "";
+      if (ownedRecord("camera", body.id)?.fault) { notice.textContent = t("faultWarn"); notice.classList.add("visible","error"); }
       return;
     }
     if (toy()) { updateToy(toy()); return; }
     const camera = cameraById(selectedCameraId);
     const flash = flashById(selectedFlashId);
-    const notice = $("syncNotice");
-    $("precisionNote").textContent = "";
-    notice.className = "sync-notice"; notice.textContent = "";
     const mode = $("calculationMode").value;
     const isoInput = Number($("isoInput").value);
     const distance = Number($("distanceInput").value);
@@ -665,7 +821,9 @@
       $("distanceResult").textContent = `${(effectiveGn/aperture).toFixed(2)} m`;
       $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m`;
       const delta = Math.log2(chosen / needed);
-      $("precisionNote").textContent = inEnglish("계산 출력 ","Calculated output ") + (needed * 100).toLocaleString(language,{maximumSignificantDigits:4}) + "% · " + signedEv(delta);
+      const target = inEnglish("계산 출력 ", "Calculated output ") + (needed * 100).toLocaleString(language, {maximumSignificantDigits:4}) + "%";
+      const difference = exposureDifference(inEnglish("표시 출력 사용 시", "At the displayed power"), delta);
+      showPrecision(difference ? target : target + " · " + signedEv(delta), [difference]);
       if (needed > 1 + 1e-10) { notice.textContent = t("insufficientPower"); notice.classList.add("visible","error"); }
       else if (needed < fractions.at(-1) * (1 - 1e-10)) { notice.textContent = t("minimumPowerWarning"); notice.classList.add("visible"); }
     } else if (mode === "power-distance") {
@@ -676,20 +834,24 @@
       const exactAperture = effectiveGn/distance;
       $("distanceResult").textContent = roundAperture(exactAperture);
       const exposureEv = 2 * Math.log2(exactAperture / aperture);
-      $("precisionNote").textContent = `${aperturePrecisionText(exactAperture)} · ${t("atInputs")} ${signedEv(exposureEv)}`;
+      showAperturePrecision(exactAperture, {label: t("atInputs"), ev: exposureEv}, maxOpen);
       $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m`;
     } else {
       const exactIso = 100 * Math.pow(aperture * distance / (baseGn * Math.sqrt(powerFraction)),2);
       const film = externalMedium() === "film";
-      actualIso = film ? isoInput : nearest(exactIso, currentIsoChoices(camera));
+      const choices = film ? null : currentIsoChoices(camera);
+      actualIso = film ? isoInput : nearest(exactIso, choices);
       effectiveGn = baseGn * Math.sqrt(actualIso / 100) * Math.sqrt(powerFraction);
       $("apertureResult").textContent = `ISO ${exactIso < 10 ? Number(exactIso.toPrecision(3)) : Math.round(exactIso)}`;
       $("apertureResultLabel").textContent = t(film ? "referenceIso" : "calculatedISO");
       $("distanceResultLabel").textContent = t(film ? "loadedFilmAperture" : "nearestISO");
       const exactAperture = effectiveGn/distance;
       $("distanceResult").textContent = `ISO ${actualIso} · ${roundAperture(exactAperture)}`;
-      $("precisionNote").textContent = aperturePrecisionText(exactAperture);
-      $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m · ${Math.log2(actualIso/exactIso).toFixed(2)} EV`;
+      const isoEv = Math.log2(actualIso / exactIso);
+      const label = inEnglish("입력 조리개에서 ISO " + actualIso + " 사용 시", "At ISO " + actualIso + " and the entered aperture");
+      const outside = !film && (exactIso < Math.min(...choices) * (1 - 1e-10) || exactIso > Math.max(...choices) * (1 + 1e-10));
+      showAperturePrecision(exactAperture, {label, ev: isoEv, outside}, maxOpen);
+      $("adjustedGn").textContent = `${effectiveGn.toFixed(1)} m · ${isoEv.toFixed(2)} EV`;
       if (externalMedium() === "digital" && Number.isFinite(exactIso)) {
         applyIso.value = String(actualIso);
         applyIso.textContent = t("applyIso").replace("{iso}", applyIso.value);
@@ -794,32 +956,52 @@
     rangeOpen: "거리계",
     rangeDevices: "지원 기기 목록",
     rangeTitle: "거리계 사용 동의",
-    rangeAvailability: "지원 기기에서는 조준점에 맞춘 피사체의 추정 거리를 m로 볼 수 있습니다.",
+    rangeAvailability: "권장 측정 범위는 0.5~5m입니다. 이 범위 안에서만 거리를 확정할 수 있습니다. 그 밖의 거리는 직접 입력하세요.",
     rangePermissions: "동의하면 브라우저의 AR 기능을 확인합니다. 깊이 API 검사나 실시간 측정을 선택하면 카메라·센서 권한을 요청할 수 있습니다. 실시간 측정은 기기에서 깊이 데이터를 읽습니다.",
     rangePrivacy: "앱은 영상과 센서 데이터를 기기 안에서 처리합니다. 영상·사진·센서 데이터·거리값을 서버로 보내거나 사진·영상 파일을 저장하지 않습니다.",
-    rangeShutter: "조준점의 거리가 안정되면 셔터를 눌러 계산기에 입력하세요. 취소하면 기존 거리를 유지합니다.",
-    rangeAccuracy: "휴대폰은 플래시 위치에 두세요. 어두운 곳, 유리나 반사면, 움직이는 피사체에서는 거리 오차가 커질 수 있습니다.",
+    rangeShutter: "‘측정 안정’은 거리값이 일정하다는 뜻입니다. 셔터를 누르면 계산기에 입력되고 취소하면 기존 거리가 유지됩니다.",
+    rangeCaution: "주의 · 측정값이 실제 거리와 다를 수 있습니다.",
+    rangeAccuracy: "숫자가 안정돼도 오차가 클 수 있습니다. 특히 무늬 없는 벽, 어두운 곳, 유리·반사면, 움직이는 피사체에 주의하세요.",
+    rangeTechnique: "먼저 0.5~1m 앞의 무늬가 있는 물체를 비추며 휴대폰을 좌우로 10~20cm 천천히 옮기세요. 준비가 끝나면 플래시 위치에서 피사체를 조준하세요.",
+    rangeLiveWarning: "주의 · 실제 거리와 다를 수 있습니다",
     rangeCancel: "취소",
     rangeModeLabel: "측정 방식",
     rangeGeneral: "일반",
+    rangeSceneLabel: "촬영 환경",
+    rangeAuto: "자동",
+    rangeIndoor: "실내",
+    rangeOutdoor: "실외",
+    rangeCapLabel: "실내 최대 거리 (m)",
+    rangeCapError: "0.5~5m 사이에서 소수 둘째 자리까지 입력하세요.",
+    rangeProgressLabel: "공간 인식 진행률",
     rangePortrait: "인물",
-    rangeModeHint: "일반은 작은 물체와 풍경의 중앙을 측정합니다. 인물은 몸통과 양옆 배경의 거리 차이도 확인합니다.",
+    rangeModeHint: "일반은 중앙의 물체를, 인물은 몸통과 양옆 배경의 거리 차이까지 확인합니다.",
     rangeAgree: "동의하고 환경 검사"
   });
   Object.assign(dict.en, {
     rangeOpen: "Rangefinder",
     rangeDevices: "Supported devices",
     rangeTitle: "Rangefinder consent",
-    rangeAvailability: "On supported devices, aim at a subject to preview its estimated distance in meters.",
+    rangeAvailability: "The recommended range is 0.5–5 m. Only readings in this range can be confirmed. Enter other distances manually.",
     rangePermissions: "After you agree, the app checks browser AR capability. Checking depth access or starting live measurement may prompt for camera and sensor access. Live measurement reads depth on your device.",
     rangePrivacy: "The app will process camera frames and sensor data on your device. It will not send images, video, sensor data or distances to a server, or save photo or video files.",
-    rangeShutter: "When the reading is stable, press the shutter to use it in the calculator. Cancel to keep your previous distance.",
-    rangeAccuracy: "Hold the phone at the flash position. Low light, glass, reflective surfaces and moving subjects can make the reading less accurate.",
+    rangeShutter: "Stable means the readings agree. Use the shutter to apply the estimate or cancel to keep your previous distance.",
+    rangeCaution: "Caution · The distance may be inaccurate.",
+    rangeAccuracy: "Even a steady reading can be far off. Watch for plain walls, low light, glass, reflective surfaces and moving subjects.",
+    rangeTechnique: "Start with a textured object 0.5–1 m away and slowly move the phone 10–20 cm sideways. When ready, aim at your subject from the flash position.",
+    rangeLiveWarning: "Caution · Distance may be inaccurate",
     rangeCancel: "Cancel",
     rangeModeLabel: "Measurement mode",
     rangeGeneral: "General",
+    rangeSceneLabel: "Shooting environment",
+    rangeAuto: "Auto",
+    rangeIndoor: "Indoor",
+    rangeOutdoor: "Outdoor",
+    rangeCapLabel: "Indoor limit (m)",
+    rangeCapError: "Enter 0.5–5 m with up to two decimal places.",
+    rangeProgressLabel: "Space scan progress",
     rangePortrait: "Portrait",
-    rangeModeHint: "General measures the center of objects and landscapes. Portrait also checks for a farther background on both sides of the torso.",
+    rangeModeHint: "General measures the center. Portrait also checks the distance to the background on both sides of the torso.",
     rangeAgree: "Agree and check environment"
   });
   const rangeSupport = setupRangeSupport($, inEnglish);
@@ -864,8 +1046,8 @@
     flashProfiles.set(selectedFlashId, $("powerProfile").value);
     updatePowerOptions(); updateResults();
   });
-  $("maxSyncDenominator").addEventListener("input", updateExternalShutter);
-  for (const id of ["externalShutter","shutterType"]) $(id).addEventListener("change", updateExternalShutter);
+  $("maxSyncDenominator").addEventListener("input", updateResults);
+  for (const id of ["externalShutter","shutterType"]) $(id).addEventListener("change", updateResults);
   $("shootingMedium").addEventListener("change", updateResults);
   $("useCalculatedIso").onclick = () => {
     $("isoInput").value = $("useCalculatedIso").value;

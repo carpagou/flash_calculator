@@ -1,6 +1,6 @@
-const CACHE = "flash-field-v10.6-modes";
-const VERSION = "field10-6-modes";
-const APP = ["./", "./index.html", "./manifest.webmanifest?v=field10-6-modes", "./icon-192.png", "./icon-512.png", "./icon-maskable.png", "./apple-touch-icon.png", "./icon.svg", "./toy-photos.jpg", ...["styles.css","camera-data.js","flash-data.js","sensitivity-data.js","toy-data.js","range-meter.js","range-support.js","app.js"].map(name => "./" + name + "?v=" + VERSION)];
+const CACHE = "flash-field-v10.8-cautions";
+const VERSION = "field10-8-cautions";
+const APP = ["./", "./index.html", "./manifest.webmanifest?v=field10-8-cautions", "./icon-192.png", "./icon-512.png", "./icon-maskable.png", "./apple-touch-icon.png", "./icon.svg", "./toy-photos.jpg", ...["styles.css","camera-data.js","flash-data.js","sensitivity-data.js","toy-data.js","range-meter.js","range-support.js","app.js"].map(name => "./" + name + "?v=" + VERSION)];
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);

@@ -5,12 +5,14 @@ function rangeMedian(values) {
   return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
 }
 
-function sampleRangeSubject(info, portrait) {
+function sampleRangeSubject(info, portrait, limit) {
   if (!info || info.width < 32 || info.height < 32) return {state: "missing"};
   const read = (x, y) => info.getDepthInMeters(0.5 + x, 0.5 + y);
   const valid = value => Number.isFinite(value) && value > 0;
   const center = read(0, 0);
   if (!valid(center)) return {state: "missing"};
+  if (center < 0.5) return {state: "near"};
+  if (center > limit) return {state: "far"};
 
   // A majority alone can put the reticle on the wrong side of an edge.
   // Require support for the center on both axes, including each side of it.
@@ -35,12 +37,15 @@ function sampleRangeSubject(info, portrait) {
     }
     if (count < 6) return {state: "missing"};
     if (depths.length < 6 || !left || !right || !above || !below) return {state: "mixed"};
-    return {state: "sample", meters: rangeMedian(depths)};
+    const meters = rangeMedian(depths);
+    if (meters < 0.5) return {state: "near"};
+    if (meters > limit) return {state: "far"};
+    return {state: "sample", meters};
   }
 
   const wide = patch(0.025);
   if (!portrait) {
-    if (wide.state === "sample") return wide;
+    if (wide.state !== "mixed" && wide.state !== "missing") return wide;
     // Keep adjacent probes at least one depth pixel apart on coarse maps.
     const radius = Math.max(0.0125, 1 / Math.min(info.width, info.height));
     return radius < 0.025 ? patch(radius) : wide;
@@ -90,70 +95,163 @@ function stableRange(samples, time) {
 }
 
 
+// Measure sideways displacement along the initial view's right axis in local XR space.
+// Do not accumulate jitter or count a turn in place as sideways movement.
+function scanSpace(run, matrix, time) {
+  const x = matrix[12], y = matrix[13], z = matrix[14];
+  let scan = run.scan;
+  if (!scan || time - scan.last >= 250 ||
+      Math.hypot(x - scan.x, y - scan.y, z - scan.z) > 0.35) {
+    scan = run.scan = {
+      origin: [x, y, z], right: [matrix[0], matrix[1], matrix[2]],
+      start: time, count: 0, low: 0, high: 0
+    };
+  }
+  scan.x = x; scan.y = y; scan.z = z;
+  scan.last = time;
+  scan.count++;
+  const offset = (x - scan.origin[0]) * scan.right[0] +
+    (y - scan.origin[1]) * scan.right[1] + (z - scan.origin[2]) * scan.right[2];
+  scan.low = Math.min(scan.low, offset);
+  scan.high = Math.max(scan.high, offset);
+  // Allow for the precision of the XR transform's Float32Array at 10 cm.
+  const motion = Math.min(1, (scan.high - scan.low + 1e-6) / 0.1);
+  const depth = Math.min(1, scan.count / 8, (time - scan.start) / 350);
+  return Math.floor(100 * (motion * 0.7 + depth * 0.3));
+}
+
 function setupRangeMeter($, tr, onExit) {
   const overlay = $("rangeView"), number = $("rangeMeters"), status = $("rangeTracking");
   const shutter = $("rangeShutter"), input = $("distanceInput");
   const modes = $("rangeModes"), modeSlot = $("rangeModeSlot");
-  const portrait = $("rangePortrait");
+  const portrait = $("rangePortrait"), quality = $("rangeQuality");
+  const progress = $("rangeProgress"), scan = $("rangeScan");
   const maxAge = 250;
   const copy = {
     opening: ["거리계를 시작하고 있습니다.", "Starting the rangefinder."],
-    missing: ["깊이 정보가 부족합니다. 피사체를 향한 채 휴대폰을 천천히 옆으로 움직이세요.", "Depth is unavailable. Keep aiming and move the phone slowly sideways."],
-    mixed: ["조준점에 여러 거리가 섞여 있습니다. 물체 안쪽으로 조준점을 옮기세요.", "The reticle crosses different depths. Aim farther inside the subject."],
+    scanning: ["0.5~1m 앞의 물체를 비추며 휴대폰을 좌우로 10~20cm 천천히 옮기세요.", "Aim at an object 0.5–1 m away. Slowly move the phone 10–20 cm sideways."],
+    prepared: ["플래시 위치에서 피사체를 조준하세요.", "Aim at your subject from the flash position."],
+    missing: ["깊이 정보가 부족합니다. 무늬가 있는 곳을 비추며 천천히 옆으로 움직이세요.", "Depth is unavailable. Aim at a textured surface and move slowly sideways."],
+    mixed: ["여러 거리가 섞여 있습니다. 물체 안쪽을 조준하세요.", "The reticle crosses different depths. Aim farther inside the subject."],
     foreground: ["더 가까운 물체가 감지됐습니다. 인물의 몸통 중앙을 조준하세요.", "A nearer object was detected. Aim at the center of the torso."],
-    background: ["양옆의 배경을 구분하기 어렵습니다. 인물 양쪽에 배경이 보이게 하세요.", "Background unclear. Frame the person with background on both sides."],
+    background: ["인물 양쪽에 배경이 보이게 하세요.", "Frame the person with background on both sides."],
     unstable: ["거리값이 계속 변합니다. 같은 지점을 잠시 조준하세요.", "Readings are changing. Hold the reticle on one point."],
     tracking: ["위치 추적을 기다리고 있습니다. 무늬가 있는 곳을 비춰 보세요.", "Waiting for tracking. Aim at a textured surface."],
     stale: ["새 측정값을 기다리고 있습니다.", "Waiting for a fresh reading."],
-    settling: ["거리를 안정화하고 있습니다.", "Stabilizing the reading."],
-    distant: ["먼 거리 추정값입니다. 오차가 커질 수 있습니다.", "Distant estimate. Accuracy may be lower."],
-    outOfRange: ["이 거리는 현재 계산기의 입력 범위를 벗어납니다.", "This distance is outside the current calculator range."],
+    settling: ["같은 지점을 잠시 조준하세요.", "Hold the reticle on one point."],
+    checking: ["거리값을 한 번 더 확인하고 있습니다.", "Checking a second set of readings."],
+    near: ["너무 가깝습니다. 0.5m 이상 떨어지세요.", "Too close. Move back to at least 0.5 m."],
+    far: ["측정 상한을 넘었습니다. 더 가까이 가거나 직접 입력하세요.", "Above the limit. Move closer or enter the distance manually."],
     stable: ["중앙 피사체의 추정 거리", "Estimated distance to the centered subject"]
+  };
+  const labels = {
+    scan: ["공간 인식 중", "Scanning"],
+    ready: ["측정 준비 완료", "Ready"],
+    good: ["측정 안정", "Stable"],
+    check: ["확인 중", "Checking"],
+    retry: ["재측정 필요", "Retry"]
   };
   let active = null;
   function display(state, meters) {
-    const value = state === "stable" ? meters.toFixed(2) + " m" : "—";
+    const stable = state === "stable";
+    const preparing = active && !active.ready;
+    const level = stable ? "good" : state === "prepared" ? "ready" :
+      state === "scanning" || state === "opening" ? "scan" :
+      state === "checking" || state === "settling" ? "check" : "retry";
+    const value = stable ? meters.toFixed(2) + " m" : "—";
     if (number.textContent !== value) number.textContent = value;
-    const message = tr(...copy[state === "stable" && meters > 5 ? "distant" : state]);
-    if (status.textContent !== message) status.textContent = message;
-    shutter.disabled = state !== "stable";
-    overlay.dataset.state = state;
+    if (overlay.dataset.state !== state) {
+      quality.textContent = tr(...labels[level]);
+      status.textContent = tr(...copy[state]);
+      overlay.dataset.state = state;
+      overlay.dataset.quality = level;
+    }
+    scan.hidden = !preparing;
+    number.hidden = !!preparing;
+    shutter.disabled = !stable;
+  }
+  function setProgress(percent) {
+    if (progress.value !== percent) progress.value = percent;
+    const label = percent + "%";
+    if ($("rangePercent").textContent !== label) $("rangePercent").textContent = label;
   }
   function invalidate(run, state) {
     run.reading = null;
-    run.unstable = state === "unstable";
+    run.check = null;
     run.samples.length = 0;
     clearTimeout(run.expire);
+    if (state === "tracking") {
+      run.ready = false;
+      run.lastFrame = null;
+    }
+    if (!run.ready && (state === "tracking" || state === "stale" || state === "far" || state === "near")) {
+      run.scan = null;
+      setProgress(0);
+    }
+    if (run.ready) run.recheck = true;
     display(state);
   }
-  function observe(run, sample, time) {
+  function observe(run, info, matrix, time) {
     const age = performance.now() - time;
-    if (!Number.isFinite(age) || age >= maxAge || age < -100) return invalidate(run, "stale");
+    if (!Number.isFinite(age) || age >= maxAge || age < -100 ||
+        (run.lastFrame != null && time <= run.lastFrame)) return invalidate(run, "stale");
+    const gap = run.lastFrame != null && time - run.lastFrame >= maxAge;
+    run.lastFrame = time;
+    if (gap) return invalidate(run, "stale");
+    const sample = sampleRangeSubject(info, run.ready && portrait.checked, run.limit);
     if (sample.state !== "sample") return invalidate(run, sample.state);
+    clearTimeout(run.expire);
+    run.expire = setTimeout(() => {
+      if (active === run) invalidate(run, "stale");
+    }, maxAge - Math.max(0, age));
+
+    if (!run.ready) {
+      const percent = scanSpace(run, matrix, time);
+      setProgress(percent);
+      if (percent < 100) return display("scanning");
+      run.ready = true;
+      run.scan = null;
+      run.recheck = true;
+      return display("prepared");
+    }
+
     const samples = run.samples;
-    const previous = samples.at(-1);
-    if (previous && (time <= previous.time || time - previous.time >= maxAge)) {
-      return invalidate(run, "stale");
-    }
-    if (sample.meters < Number(input.min) || sample.meters > Number(input.max)) {
-      return invalidate(run, "outOfRange");
-    }
     while (samples.length && time - samples[0].time > 450) samples.shift();
     samples.push({time, meters: sample.meters});
-    const estimate = stableRange(samples, time);
+    let estimate = stableRange(samples, time);
     if (estimate === null) return invalidate(run, "unstable");
-    if (samples.length >= 5 && time - samples[0].time >= 200) {
-      run.unstable = false;
-      const meters = Number(estimate.toFixed(2));
-      run.reading = {meters, time: Math.min(time, performance.now())};
-      display("stable", meters);
-    } else {
-      run.reading = null;
-      display(run.unstable ? "unstable" : "settling");
+    if (samples.length < 5 || time - samples[0].time < (run.outdoor ? 300 : 200)) {
+      if (run.reading) return invalidate(run, "stale");
+      if (overlay.dataset.state !== "unstable") display(run.check ? "checking" : "settling");
+      return;
     }
-    clearTimeout(run.expire);
-    run.expire = setTimeout(() => { if (active === run) invalidate(run, "stale"); }, Math.max(0, maxAge - Math.max(0, age)));
+
+    // The first reading, outdoor readings and recovery after a bad frame need
+    // two disjoint stable windows. Neither the scan nor a failed window counts.
+    if (run.check) {
+      if (Math.abs(estimate - run.check.meters) > Math.max(0.035, estimate * 0.035)) {
+        return invalidate(run, "unstable");
+      }
+      // Smooth over the original 450 ms window only after both sets agree.
+      samples.unshift(...run.check.samples.filter(s => time - s.time <= 450));
+      estimate = stableRange(samples, time);
+      if (estimate === null) return invalidate(run, "unstable");
+      run.check = null;
+      run.recheck = false;
+    } else if (run.recheck) {
+      run.check = {meters: estimate, samples};
+      run.samples = [];
+      return display("checking");
+    }
+    // The raw center and patch median were checked before smoothing.
+    // The rounded result must also fit the calculator.
+    const meters = Number(estimate.toFixed(2));
+    if (meters < Math.max(0.5, Number(input.min))) return invalidate(run, "near");
+    if (meters > Math.min(run.limit, Number(input.max))) return invalidate(run, "far");
+    run.reading = {meters, time: Math.min(time, performance.now())};
+    display("stable", meters);
   }
+
 
   function stop(run, reason, ended = false) {
     if (active !== run) return;
@@ -173,6 +271,8 @@ function setupRangeMeter($, tr, onExit) {
     }
     modeSlot.append(modes);
     overlay.hidden = true;
+    delete overlay.dataset.state;
+    delete overlay.dataset.quality;
     delete overlay.dataset.live;
     for (const element of run.siblings) element.inert = false;
     onExit(reason, meters);
@@ -188,18 +288,25 @@ function setupRangeMeter($, tr, onExit) {
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
       const pose = frame.getViewerPose(run.space);
-      if (!layer || session.visibilityState !== "visible" || !pose || pose.emulatedPosition ||
+      const matrix = pose?.transform?.matrix;
+      if (!matrix || matrix.length !== 16 || !Number.isFinite(matrix[0] + matrix[1] + matrix[2] +
+          matrix[12] + matrix[13] + matrix[14]) || !layer || session.visibilityState !== "visible" || !pose || pose.emulatedPosition ||
           pose.views.length !== 1 || pose.views[0].eye !== "none") invalidate(run, "tracking");
-      else observe(run, sampleRangeSubject(frame.getDepthInformation(pose.views[0]), portrait.checked), time);
+      else observe(run, frame.getDepthInformation(pose.views[0]), matrix, time);
       run.frameId = session.requestAnimationFrame((t, f) => draw(run, t, f));
     } catch {
       stop(run, "measurementError");
     }
   }
 
-  async function start() {
+  async function start(scene, indoorLimit) {
     if (active) return;
-    const run = {samples: [], siblings: []};
+    const indoor = scene === "indoor", outdoor = scene === "outdoor";
+    const limit = indoor && Number.isFinite(indoorLimit) ? Math.min(5, Math.max(0.5, indoorLimit)) : 5;
+    const run = {samples: [], siblings: [], ready: false, limit, outdoor};
+    const label = indoor ? tr("실내", "Indoor") : outdoor ? tr("실외", "Outdoor") : tr("자동", "Auto");
+    $("rangeBounds").textContent = label + " · 0.5–" + limit + " m";
+    setProgress(0);
     active = run;
     for (const element of document.body.children) {
       if (element !== overlay && !element.inert && element.tagName !== "SCRIPT") {
@@ -249,11 +356,12 @@ function setupRangeMeter($, tr, onExit) {
     }
   }
   modes.addEventListener("change", () => {
-    if (active) invalidate(active, "settling");
+    if (active) invalidate(active, active.ready ? "settling" : "scanning");
   });
   shutter.addEventListener("click", () => {
     const run = active;
-    if (!run?.reading) return;
+    if (!run?.ready || !run.reading || shutter.disabled || overlay.dataset.state !== "stable" ||
+        run.reading.meters < 0.5 || run.reading.meters > run.limit) return;
     // Timers and XR frames may be delayed while the browser handles a gesture.
     if (document.hidden || run.session.visibilityState !== "visible" ||
         performance.now() - run.reading.time >= maxAge) {

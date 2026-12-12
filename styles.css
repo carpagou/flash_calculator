@@ -72,6 +72,27 @@
 .distance-field { display: grid; gap: 5px; min-width: 0; }
 .distance-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .distance-controls .input-with-unit { flex: 1 1 62px; min-width: 0; }
+.exposure-caution {
+  background: #fff1da; color: #713006; border-inline-start: 4px solid #b34712;
+  border-radius: 3px; padding: 12px 14px; line-height: 1.5; font-size: 13px;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.exposure-caution h3 { display: flex; align-items: baseline; gap: 7px; color: #652600; font: 700 14px/1.4 var(--sans); margin: 0; }
+.exposure-caution h3::before {
+  content: "!"; flex-shrink: 0; width: 17px; border-radius: 50%; text-align: center;
+  background: #983804; color: #fff; font: 700 13px/17px var(--sans);
+}
+.exposure-caution ul { padding-inline-start: 18px; margin: 7px 0 0; }
+.exposure-caution li + li { margin-top: 4px; }
+.exposure-caution li::marker { color: #a4430c; }
+.result-column .sync-notice { font-size: 13px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.result-column .settings-footnote, .result-column .sync-footnote { font-size: 12px; color: #54574f; }
+.result-card .precision-note { margin: 6px 0; color: #e3e5dc; font-size: 12px; overflow-wrap: anywhere; }
+.precision-note strong {
+  display: block; margin-top: 6px; padding: 6px 9px; text-align: left;
+  border-radius: 3px; background: #ffe2aa; color: #542400; font-size: 13px; line-height: 1.5;
+}
+.result-card .result-value span, #toyRange { overflow-wrap: anywhere; }
 .range-trigger {
   min-height: 38px; padding: 0 9px; border: 1px solid var(--green);
   border-radius: 2px; background: var(--white); color: var(--green); font-size: 12px;
@@ -85,6 +106,20 @@
 .range-dialog h2 { margin: 18px 0 8px; font: 700 22px/1.3 var(--display); }
 .range-dialog p { margin: 10px 0; font-size: 14px; line-height: 1.55; }
 .range-availability { font-weight: 600; }
+.range-dialog .range-caution, .range-outcome.range-caution {
+  border-inline-start: 4px solid #b34712; border-radius: 3px;
+  background: #fff1da; color: #713006; padding: 10px 12px;
+  font-size: 14px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere;
+}
+.range-dialog .range-caution strong { display: block; margin-bottom: 4px; font-size: 15px; }
+.range-outcome.range-caution { white-space: pre-line; padding: 6px 8px; font-size: 13px; font-weight: 700; }
+#rangeLiveWarning {
+  display: block; padding: 4px 6px; margin-bottom: 5px; border-radius: 3px;
+  background: #ffe2aa; color: #542400; font-size: 13px; line-height: 1.35;
+}
+@media (min-height: 451px) {
+  .range-readout { max-height: calc(50% - 20px - max(12px, env(safe-area-inset-bottom))); overflow-y: auto; }
+}
 .range-devices-panel { padding: 10px 12px; background: var(--sage); }
 .range-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .range-dialog .button { min-height: 42px; white-space: normal; }
@@ -97,6 +132,20 @@
 .range-devices-panel summary { cursor: pointer; margin-top: 12px; }
 .range-devices-panel ul { margin: 6px 0; padding-inline-start: 20px; }
 .range-live { font-weight: 600; }
+.range-scene-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.range-scene-fields label { flex: 1 1 120px; min-width: 0; font-size: 13px; font-weight: 700; }
+.range-scene-fields :is(select, input) { display: block; width: 100%; margin-top: 5px; min-height: 44px; padding: 7px; border: 1px solid #96988d; color: var(--ink); background: var(--white); font-size: 16px; }
+#rangeCapError { color: #9d3117; font-weight: 700; }
+.range-quality-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 3px; padding-block: 2px; font-size: 13px; }
+#rangeQuality { color: #ffdf95; }
+#rangeQuality::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; }
+[data-quality="good"] #rangeQuality { color: #a3efba; }
+[data-quality="retry"] #rangeQuality { color: #ffac98; }
+.range-scan:not([hidden]) { display: flex; gap: 8px; align-items: center; min-height: 32px; font-size: 13px; }
+.range-scan-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#rangeProgress { flex: 1; min-width: 0; height: 10px; accent-color: #a3efba; }
+#rangePercent { min-width: 4ch; font-variant-numeric: tabular-nums; }
+#rangeMeters[hidden] { display: none; }
 .range-outcome { grid-column: 1 / -1; margin: 4px 0; font-size: 12px; color: var(--green); }
 
 .range-view { position: fixed; inset: 0; z-index: 100; background: #202622; color: white; }
@@ -105,7 +154,7 @@
 .range-reticle::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; transform: translate(-50%, -50%); border-radius: 50%; background: white; box-shadow: 0 0 0 1px #26302b; }
 .range-readout { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; width: min(92%, 28rem); transform: translateX(-50%); padding: 10px; text-align: center; border-radius: 4px; background: rgb(21 28 24 / 90%); }
 #rangeMeters { display: block; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-#rangeTracking { margin: 4px 0 8px; line-height: 1.35; }
+#rangeTracking { margin: 4px 0 8px; font-size: 14px; line-height: 1.35; text-wrap: pretty; }
 #rangeShutter { min-height: 44px; background: var(--white); color: var(--ink); }
 #rangeShutter:disabled { opacity: .5; }
 #rangeStop { min-height: 40px; background: white; color: var(--ink); }

@@ -168,9 +168,10 @@ function setupRangeSupport($, tr) {
   let serial = 0, phase = "", last = null;
   function renderOutcome() {
     outcome.hidden = !last;
+    outcome.classList.toggle("range-caution", last?.key === "measurementConfirmed");
     if (last?.key === "measurementConfirmed") {
       const distance = last.meters.toFixed(2) + " m";
-      outcome.textContent = tr("확정 거리 " + distance + "를 계산기에 입력했습니다.", "Applied " + distance + " to the calculator.");
+      outcome.textContent = tr("추정 거리 " + distance + "\n실제와 다를 수 있습니다.", "Estimate: " + distance + "\nActual distance may differ.");
       return;
     }
     if(last) outcome.textContent = modeName(last.standalone)+" · "+tr(...messages[last.key])+" "+tr("거리를 직접 입력하세요.", "Enter the distance manually.");
@@ -178,10 +179,30 @@ function setupRangeSupport($, tr) {
   function clearOutcome() {
     last = null;
     outcome.hidden = true;
+    outcome.classList.remove("range-caution");
     outcome.textContent = "";
   }
   $("distanceInput").addEventListener("input", clearOutcome);
+  const scene = $("rangeScene"), cap = $("rangeCap");
+  function sceneControls() {
+    const indoor = scene.value === "indoor";
+    $("rangeCapField").hidden = !indoor;
+    cap.disabled = !indoor;
+    const valid = !indoor || cap.validity.valid;
+    cap.setAttribute("aria-invalid", String(!valid));
+    $("rangeCapError").hidden = valid;
+    $("rangeMeasure").disabled = !valid;
+    $("rangeSceneHint").textContent = indoor
+      ? tr("방 크기에 맞춰 최대 거리를 낮출 수 있습니다.", "Set a shorter limit to suit the room.")
+      : scene.value === "outdoor"
+        ? tr("실외에서는 두 번 연속 안정된 값만 사용합니다. 최대 5m입니다.", "Outdoors, two stable readings must agree. The limit is 5 m.")
+        : tr("거리가 급변하면 자동으로 한 번 더 확인합니다.", "A sudden change triggers an extra check.");
+    return valid;
+  }
+  scene.addEventListener("change", sceneControls);
+  cap.addEventListener("input", sceneControls);
   function controls() {
+    sceneControls();
     const security = window.isSecureContext ? tr("보안 컨텍스트", "Secure context") : tr("비보안 컨텍스트", "Insecure context");
     $("rangeEnvironment").textContent = [tr("현재 실행 환경", "Current environment"), modeName(isStandalone()),
       reportedBrowser(), security].join(" · ") + (phase ? " — "+tr(...messages[phase]) : "");
@@ -223,6 +244,8 @@ function setupRangeSupport($, tr) {
   $("rangeOpen").addEventListener("click",()=>{
     serial++; phase=""; last=null; dialog.returnValue="";
     $("rangeGeneral").checked = true;
+    scene.value = "auto";
+    cap.value = "5";
     panel.hidden=true; $("rangeDevices").setAttribute("aria-expanded","false");
     controls(); renderOutcome(); dialog.showModal(); dialog.scrollTop=0;
   });
@@ -264,8 +287,9 @@ function setupRangeSupport($, tr) {
   });
   $("rangeMeasure").addEventListener("click", () => {
     if (phase !== "ready") return;
+    if (!sceneControls()) return cap.focus();
     dialog.close("measure");
-    meter.start();
+    meter.start(scene.value, cap.valueAsNumber);
   });
   depth.addEventListener("click",async()=>{
     if(phase!=="ready")return;

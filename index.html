@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="필름과 디지털 카메라, 수동 플래시를 위한 범용 가이드 넘버 계산기">
-  <link rel="manifest" href="./manifest.webmanifest?v=field10-6-modes">
+  <link rel="manifest" href="./manifest.webmanifest?v=field10-8-cautions">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>Flash / Field — 플래시 계산기</title>
-  <link rel="stylesheet" href="styles.css?v=field10-6-modes">
+  <link rel="stylesheet" href="styles.css?v=field10-8-cautions">
 </head>
 <body>
   <header class="topbar">
@@ -164,7 +164,7 @@
             <div class="result-support"><span data-i18n="adjustedGnLabel">ISO·출력 반영 GN</span><strong id="adjustedGn">—</strong></div>
             <div class="formula">GN₁₀₀ (m) × √(ISO / 100) × √P × 2<sup>−loss EV / 2</sup></div>
           </div>
-          <div id="syncNotice" class="sync-notice"></div>
+          <div id="syncNotice" class="sync-notice" role="status"></div>
           <section id="builtinReference" class="result-card" aria-live="polite" hidden>
             <div class="result-topline" id="referenceBody"></div>
             <h3 id="referenceTitle"></h3>
@@ -173,6 +173,10 @@
             <a id="referenceLink" target="_blank" rel="noopener noreferrer"></a>
           </section>
           <section id="toyResult" class="result-card" aria-live="polite" hidden><div class="result-topline" data-i18n="flashRange">내장 플래시 촬영 거리</div><strong id="toyRange"></strong><p id="toyRangeNote"></p><a id="toyRangeSource" target="_blank" rel="noopener noreferrer" style="color:inherit"></a></section>
+          <section id="exposureCaution" class="exposure-caution" aria-labelledby="cautionTitle">
+            <h3 id="cautionTitle"></h3>
+            <ul id="cautionList" aria-live="polite" aria-atomic="true"></ul>
+          </section>
         </aside>
       </div>
     </section>
@@ -185,7 +189,7 @@
 
     <footer class="footer"><span class="wordmark"><span class="mark">✳</span> FLASH / FIELD</span><p data-i18n="footerText">사양은 제조사 자료와 카메라 설명서를 기준으로 정리했습니다. 기기 상태와 플래시 호환성을 촬영 전에 확인하세요.</p><span class="version">FIELD NOTES · 03</span></footer>
   </main>
-  <dialog id="rangeDialog" class="range-dialog" aria-labelledby="rangeTitle" aria-describedby="rangeAvailability">
+  <dialog id="rangeDialog" class="range-dialog" aria-labelledby="rangeTitle" aria-describedby="rangeWarning rangeAvailability">
     <form method="dialog">
       <button id="rangeDevices" class="button button-outline" type="button" aria-expanded="false" aria-controls="rangeDevicesPanel" data-i18n="rangeDevices" autofocus>지원 기기 목록</button>
       <section id="rangeDevicesPanel" class="range-devices-panel" hidden>
@@ -199,43 +203,71 @@
         <details><summary id="rangeLegendTitle"></summary><ul id="rangeLegend"></ul></details>
       </section>
       <h2 id="rangeTitle" data-i18n="rangeTitle">거리계 사용 동의</h2>
-      <p id="rangeAvailability" class="range-availability" data-i18n="rangeAvailability">지원 기기에서는 조준점에 맞춘 피사체의 추정 거리를 m로 볼 수 있습니다.</p>
+      <div id="rangeWarning" class="range-caution">
+        <strong data-i18n="rangeCaution">주의 · 측정값이 실제 거리와 다를 수 있습니다.</strong>
+        <span data-i18n="rangeAccuracy">숫자가 안정돼도 오차가 클 수 있습니다. 특히 무늬 없는 벽, 어두운 곳, 유리·반사면, 움직이는 피사체에 주의하세요.</span>
+      </div>
+      <p id="rangeAvailability" class="range-availability" data-i18n="rangeAvailability">권장 측정 범위는 0.5~5m입니다. 이 범위 안에서만 거리를 확정할 수 있습니다. 그 밖의 거리는 직접 입력하세요.</p>
       <p data-i18n="rangePermissions">동의하면 브라우저의 AR 기능을 확인합니다. 깊이 API 검사나 실시간 측정을 선택하면 카메라·센서 권한을 요청할 수 있습니다. 실시간 측정은 기기에서 깊이 데이터를 읽습니다.</p>
       <p data-i18n="rangePrivacy">앱은 영상과 센서 데이터를 기기 안에서 처리합니다. 영상·사진·센서 데이터·거리값을 서버로 보내거나 사진·영상 파일을 저장하지 않습니다.</p>
-      <p data-i18n="rangeShutter">조준점의 거리가 안정되면 셔터를 눌러 계산기에 입력하세요. 취소하면 기존 거리를 유지합니다.</p>
-      <p data-i18n="rangeAccuracy">휴대폰은 플래시 위치에 두세요. 어두운 곳, 유리나 반사면, 움직이는 피사체에서는 거리 오차가 커질 수 있습니다.</p>
+      <p data-i18n="rangeShutter">‘측정 안정’은 거리값이 일정하다는 뜻입니다. 셔터를 누르면 계산기에 입력되고 취소하면 기존 거리가 유지됩니다.</p>
+      <p data-i18n="rangeTechnique">먼저 0.5~1m 앞의 무늬가 있는 물체를 비추며 휴대폰을 좌우로 10~20cm 천천히 옮기세요. 준비가 끝나면 플래시 위치에서 피사체를 조준하세요.</p>
       <div id="rangeModeSlot">
         <fieldset id="rangeModes" class="range-modes">
           <legend data-i18n="rangeModeLabel">측정 방식</legend>
           <label><input id="rangeGeneral" type="radio" name="rangeMode" value="general" checked><span data-i18n="rangeGeneral">일반</span></label>
           <label><input id="rangePortrait" type="radio" name="rangeMode" value="portrait"><span data-i18n="rangePortrait">인물</span></label>
         </fieldset>
-        <p data-i18n="rangeModeHint">일반은 작은 물체와 풍경의 중앙을 측정합니다. 인물은 몸통과 양옆 배경의 거리 차이도 확인합니다.</p>
+        <p data-i18n="rangeModeHint">일반은 중앙의 물체를, 인물은 몸통과 양옆 배경의 거리 차이까지 확인합니다.</p>
       </div>
+      <div class="range-scene-fields">
+        <label><span data-i18n="rangeSceneLabel">촬영 환경</span>
+          <select id="rangeScene" aria-describedby="rangeSceneHint">
+            <option value="auto" data-i18n="rangeAuto">자동</option>
+            <option value="indoor" data-i18n="rangeIndoor">실내</option>
+            <option value="outdoor" data-i18n="rangeOutdoor">실외</option>
+          </select>
+        </label>
+        <label id="rangeCapField" hidden><span data-i18n="rangeCapLabel">실내 최대 거리 (m)</span>
+          <input id="rangeCap" type="number" min="0.5" max="5" step="0.01" value="5" inputmode="decimal" required disabled aria-describedby="rangeCapError">
+        </label>
+      </div>
+      <p id="rangeCapError" data-i18n="rangeCapError" role="alert" hidden>0.5~5m 사이에서 소수 둘째 자리까지 입력하세요.</p>
+      <p id="rangeSceneHint"></p>
       <p id="rangeEnvironment" class="range-live" role="status"></p>
       <div class="range-actions">
-        <button class="button button-outline" type="submit" value="cancel" data-i18n="rangeCancel">취소</button>
+        <button class="button button-outline" type="submit" formnovalidate value="cancel" data-i18n="rangeCancel">취소</button>
         <button class="button button-dark" id="rangeCheck" type="button" data-i18n="rangeAgree">동의하고 환경 검사</button>
         <button id="rangeMeasure" class="button button-dark" type="button" hidden></button>
         <button id="rangeDepthCheck" class="button button-dark" type="button" hidden></button>
       </div>
     </form>
   </dialog>
-  <script src="camera-data.js?v=field10-6-modes"></script>
-  <script src="flash-data.js?v=field10-6-modes"></script>
-  <script src="sensitivity-data.js?v=field10-6-modes"></script>
-  <script src="toy-data.js?v=field10-6-modes"></script>
+  <script src="camera-data.js?v=field10-8-cautions"></script>
+  <script src="flash-data.js?v=field10-8-cautions"></script>
+  <script src="sensitivity-data.js?v=field10-8-cautions"></script>
+  <script src="toy-data.js?v=field10-8-cautions"></script>
   <section id="rangeView" class="range-view" hidden>
     <span class="range-reticle" aria-hidden="true"></span>
     <div class="range-readout">
-      <output id="rangeMeters" aria-live="off">—</output>
+      <strong id="rangeLiveWarning" data-i18n="rangeLiveWarning">주의 · 실제 거리와 다를 수 있습니다</strong>
+      <div class="range-quality-row">
+        <strong id="rangeQuality"></strong>
+        <span id="rangeBounds"></span>
+      </div>
+      <label class="range-scan" id="rangeScan" hidden>
+        <span class="range-scan-label" data-i18n="rangeProgressLabel">공간 인식 진행률</span>
+        <progress id="rangeProgress" max="100" value="0"></progress>
+        <span id="rangePercent" aria-hidden="true"></span>
+      </label>
+      <output id="rangeMeters" aria-describedby="rangeLiveWarning rangeQuality rangeBounds" aria-live="off">—</output>
       <p id="rangeTracking" role="status"></p>
-      <button id="rangeShutter" class="button button-dark" type="button" disabled></button>
+      <button id="rangeShutter" aria-describedby="rangeLiveWarning rangeQuality rangeTracking" class="button button-dark" type="button" disabled></button>
       <button id="rangeStop" class="button button-outline" type="button"></button>
     </div>
   </section>
-  <script src="range-meter.js?v=field10-6-modes"></script>
-  <script src="range-support.js?v=field10-6-modes"></script>
-  <script src="app.js?v=field10-6-modes"></script>
+  <script src="range-meter.js?v=field10-8-cautions"></script>
+  <script src="range-support.js?v=field10-8-cautions"></script>
+  <script src="app.js?v=field10-8-cautions"></script>
 </body>
 </html>
