@@ -800,6 +800,10 @@
     rangeShutter: "조준점의 거리가 안정되면 셔터를 눌러 계산기에 입력하세요. 취소하면 기존 거리를 유지합니다.",
     rangeAccuracy: "휴대폰은 플래시 위치에 두세요. 어두운 곳, 유리나 반사면, 움직이는 피사체에서는 거리 오차가 커질 수 있습니다.",
     rangeCancel: "취소",
+    rangeModeLabel: "측정 방식",
+    rangeGeneral: "일반",
+    rangePortrait: "인물",
+    rangeModeHint: "일반은 작은 물체와 풍경의 중앙을 측정합니다. 인물은 몸통과 양옆 배경의 거리 차이도 확인합니다.",
     rangeAgree: "동의하고 환경 검사"
   });
   Object.assign(dict.en, {
@@ -812,6 +816,10 @@
     rangeShutter: "When the reading is stable, press the shutter to use it in the calculator. Cancel to keep your previous distance.",
     rangeAccuracy: "Hold the phone at the flash position. Low light, glass, reflective surfaces and moving subjects can make the reading less accurate.",
     rangeCancel: "Cancel",
+    rangeModeLabel: "Measurement mode",
+    rangeGeneral: "General",
+    rangePortrait: "Portrait",
+    rangeModeHint: "General measures the center of objects and landscapes. Portrait also checks for a farther background on both sides of the torso.",
     rangeAgree: "Agree and check environment"
   });
   const rangeSupport = setupRangeSupport($, inEnglish);

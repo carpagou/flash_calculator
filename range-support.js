@@ -222,6 +222,7 @@ function setupRangeSupport($, tr) {
   browser.addEventListener("change",evidence);
   $("rangeOpen").addEventListener("click",()=>{
     serial++; phase=""; last=null; dialog.returnValue="";
+    $("rangeGeneral").checked = true;
     panel.hidden=true; $("rangeDevices").setAttribute("aria-expanded","false");
     controls(); renderOutcome(); dialog.showModal(); dialog.scrollTop=0;
   });

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="필름과 디지털 카메라, 수동 플래시를 위한 범용 가이드 넘버 계산기">
-  <link rel="manifest" href="./manifest.webmanifest?v=field10-5-review">
+  <link rel="manifest" href="./manifest.webmanifest?v=field10-6-modes">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>Flash / Field — 플래시 계산기</title>
-  <link rel="stylesheet" href="styles.css?v=field10-5-review">
+  <link rel="stylesheet" href="styles.css?v=field10-6-modes">
 </head>
 <body>
   <header class="topbar">
@@ -204,6 +204,14 @@
       <p data-i18n="rangePrivacy">앱은 영상과 센서 데이터를 기기 안에서 처리합니다. 영상·사진·센서 데이터·거리값을 서버로 보내거나 사진·영상 파일을 저장하지 않습니다.</p>
       <p data-i18n="rangeShutter">조준점의 거리가 안정되면 셔터를 눌러 계산기에 입력하세요. 취소하면 기존 거리를 유지합니다.</p>
       <p data-i18n="rangeAccuracy">휴대폰은 플래시 위치에 두세요. 어두운 곳, 유리나 반사면, 움직이는 피사체에서는 거리 오차가 커질 수 있습니다.</p>
+      <div id="rangeModeSlot">
+        <fieldset id="rangeModes" class="range-modes">
+          <legend data-i18n="rangeModeLabel">측정 방식</legend>
+          <label><input id="rangeGeneral" type="radio" name="rangeMode" value="general" checked><span data-i18n="rangeGeneral">일반</span></label>
+          <label><input id="rangePortrait" type="radio" name="rangeMode" value="portrait"><span data-i18n="rangePortrait">인물</span></label>
+        </fieldset>
+        <p data-i18n="rangeModeHint">일반은 작은 물체와 풍경의 중앙을 측정합니다. 인물은 몸통과 양옆 배경의 거리 차이도 확인합니다.</p>
+      </div>
       <p id="rangeEnvironment" class="range-live" role="status"></p>
       <div class="range-actions">
         <button class="button button-outline" type="submit" value="cancel" data-i18n="rangeCancel">취소</button>
@@ -213,10 +221,10 @@
       </div>
     </form>
   </dialog>
-  <script src="camera-data.js?v=field10-5-review"></script>
-  <script src="flash-data.js?v=field10-5-review"></script>
-  <script src="sensitivity-data.js?v=field10-5-review"></script>
-  <script src="toy-data.js?v=field10-5-review"></script>
+  <script src="camera-data.js?v=field10-6-modes"></script>
+  <script src="flash-data.js?v=field10-6-modes"></script>
+  <script src="sensitivity-data.js?v=field10-6-modes"></script>
+  <script src="toy-data.js?v=field10-6-modes"></script>
   <section id="rangeView" class="range-view" hidden>
     <span class="range-reticle" aria-hidden="true"></span>
     <div class="range-readout">
@@ -226,8 +234,8 @@
       <button id="rangeStop" class="button button-outline" type="button"></button>
     </div>
   </section>
-  <script src="range-meter.js?v=field10-5-review"></script>
-  <script src="range-support.js?v=field10-5-review"></script>
-  <script src="app.js?v=field10-5-review"></script>
+  <script src="range-meter.js?v=field10-6-modes"></script>
+  <script src="range-support.js?v=field10-6-modes"></script>
+  <script src="app.js?v=field10-6-modes"></script>
 </body>
 </html>

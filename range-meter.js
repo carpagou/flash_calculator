@@ -1,52 +1,112 @@
-// All coordinates are normalized XR view coordinates. getDepthInMeters applies
-// the view-to-depth transform and converts the native depth units to meters.
-function sampleRangeSubject(info) {
+// Normalized XR view coordinates. getDepthInMeters applies the depth transform.
+function rangeMedian(values) {
+  values.sort((a, b) => a - b);
+  const mid = Math.floor(values.length / 2);
+  return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
+}
+
+function sampleRangeSubject(info, portrait) {
   if (!info || info.width < 32 || info.height < 32) return {state: "missing"};
-  const read = (x, y) => info.getDepthInMeters(x, y);
-  const valid = distance => Number.isFinite(distance) && distance > 0;
-  const center = read(0.5, 0.5);
+  const read = (x, y) => info.getDepthInMeters(0.5 + x, 0.5 + y);
+  const valid = value => Number.isFinite(value) && value > 0;
+  const center = read(0, 0);
   if (!valid(center)) return {state: "missing"};
 
-  const patch = [];
-  for (const x of [-0.025, 0, 0.025]) {
-    for (const y of [-0.025, 0, 0.025]) {
-      const distance = read(0.5 + x, 0.5 + y);
-      if (!valid(distance)) return {state: "missing"};
-      patch.push(distance);
+  // A majority alone can put the reticle on the wrong side of an edge.
+  // Require support for the center on both axes, including each side of it.
+  const tolerance = Math.max(0.025, center * 0.05);
+  function patch(radius) {
+    const depths = [center];
+    let count = 1;
+    let left = false, right = false, above = false, below = false;
+    for (const x of [-radius, 0, radius]) {
+      for (const y of [-radius, 0, radius]) {
+        if (!x && !y) continue;
+        const depth = read(x, y);
+        if (!valid(depth)) continue;
+        count++;
+        if (Math.abs(depth - center) > tolerance) continue;
+        depths.push(depth);
+        if (x < 0) left = true;
+        if (x > 0) right = true;
+        if (y < 0) above = true;
+        if (y > 0) below = true;
+      }
     }
+    if (count < 6) return {state: "missing"};
+    if (depths.length < 6 || !left || !right || !above || !below) return {state: "mixed"};
+    return {state: "sample", meters: rangeMedian(depths)};
   }
-  const tolerance = Math.max(0.035, center * 0.035);
-  if (Math.max(...patch) - Math.min(...patch) > tolerance) return {state: "unstable"};
 
-  // Look for a foreground silhouette with farther depth on both sides.
-  // A flat wall, an edge, or a gap between nearer subjects is ambiguous.
-  const separation = Math.max(0.15, center * 0.1);
+  const wide = patch(0.025);
+  if (!portrait) {
+    if (wide.state === "sample") return wide;
+    // Keep adjacent probes at least one depth pixel apart on coarse maps.
+    const radius = Math.max(0.0125, 1 / Math.min(info.width, info.height));
+    return radius < 0.025 ? patch(radius) : wide;
+  }
+  if (wide.state !== "sample") return wide;
+
+  const separation = Math.max(0.15, wide.meters * 0.1);
   let hasBackground = false;
   for (const radius of [0.08, 0.16, 0.28, 0.4]) {
     let farOnBothSides = true;
     for (const sign of [-1, 1]) {
+      let far = 0, near = 0;
       for (const y of [-0.04, 0, 0.04]) {
-        const side = read(0.5 + sign * radius, 0.5 + y);
-        if (valid(side) && side < center - tolerance) return {state: "background"};
-        if (!valid(side) || side < center + separation) farOnBothSides = false;
+        const side = read(sign * radius, y);
+        if (!valid(side)) continue;
+        if (side <= wide.meters - separation) near++;
+        if (side >= wide.meters + separation) far++;
       }
+      if (near >= 2) return {state: "foreground"};
+      if (far < 2) farOnBothSides = false;
     }
     hasBackground ||= farOnBothSides;
   }
-  return hasBackground ? {state: "sample", meters: patch.sort((a, b) => a - b)[4]} : {state: "background"};
+  return hasBackground ? wide : {state: "background"};
 }
+
+// Reject motion before smoothing. Weight recent readings more heavily and
+// limit the influence of isolated spikes around the temporal median.
+function stableRange(samples, time) {
+  const depths = samples.map(s => s.meters);
+  const median = rangeMedian(depths);
+  const change = Math.max(0.035, median * 0.035);
+  const latest = samples.at(-1).meters;
+  const previous = samples.at(-2);
+  if (previous && Math.abs(latest - previous.meters) > change) return null;
+  if (Math.abs(latest - median) > change || depths.at(-1) - depths[0] > Math.max(0.04, median * 0.05)) return null;
+
+  const band = Math.max(0.02, median * 0.02);
+  let sum = 0, weights = 0;
+  for (const sample of samples) {
+    const weight = 1 - (time - sample.time) / 900;
+    const deviation = Math.max(-band, Math.min(band, sample.meters - median));
+    sum += weight * (median + deviation);
+    weights += weight;
+  }
+  return sum / weights;
+}
+
 
 function setupRangeMeter($, tr, onExit) {
   const overlay = $("rangeView"), number = $("rangeMeters"), status = $("rangeTracking");
   const shutter = $("rangeShutter"), input = $("distanceInput");
+  const modes = $("rangeModes"), modeSlot = $("rangeModeSlot");
+  const portrait = $("rangePortrait");
   const maxAge = 250;
   const copy = {
     opening: ["거리계를 시작하고 있습니다.", "Starting the rangefinder."],
-    missing: ["깊이 정보가 부족합니다. 피사체를 조준하고 휴대폰을 천천히 옆으로 움직이세요.", "Depth is unavailable. Aim at the subject and move the phone slowly sideways."],
-    background: ["피사체와 배경을 구분하기 어렵습니다. 몸통을 조준하고 뒤쪽 배경이 양옆에 보이게 하세요.", "Cannot separate the subject from the background. Aim at the torso with the background visible on both sides."],
-    unstable: ["거리 변화가 큽니다. 조준점을 피사체에 잠시 유지하세요.", "The depth is changing. Hold the reticle on the subject."],
-    tracking: ["위치 추적을 기다리고 있습니다.", "Waiting for position tracking."],
-    settling: ["피사체 거리가 안정되는지 확인 중입니다.", "Checking that the subject depth is stable."],
+    missing: ["깊이 정보가 부족합니다. 피사체를 향한 채 휴대폰을 천천히 옆으로 움직이세요.", "Depth is unavailable. Keep aiming and move the phone slowly sideways."],
+    mixed: ["조준점에 여러 거리가 섞여 있습니다. 물체 안쪽으로 조준점을 옮기세요.", "The reticle crosses different depths. Aim farther inside the subject."],
+    foreground: ["더 가까운 물체가 감지됐습니다. 인물의 몸통 중앙을 조준하세요.", "A nearer object was detected. Aim at the center of the torso."],
+    background: ["양옆의 배경을 구분하기 어렵습니다. 인물 양쪽에 배경이 보이게 하세요.", "Background unclear. Frame the person with background on both sides."],
+    unstable: ["거리값이 계속 변합니다. 같은 지점을 잠시 조준하세요.", "Readings are changing. Hold the reticle on one point."],
+    tracking: ["위치 추적을 기다리고 있습니다. 무늬가 있는 곳을 비춰 보세요.", "Waiting for tracking. Aim at a textured surface."],
+    stale: ["새 측정값을 기다리고 있습니다.", "Waiting for a fresh reading."],
+    settling: ["거리를 안정화하고 있습니다.", "Stabilizing the reading."],
+    distant: ["먼 거리 추정값입니다. 오차가 커질 수 있습니다.", "Distant estimate. Accuracy may be lower."],
     outOfRange: ["이 거리는 현재 계산기의 입력 범위를 벗어납니다.", "This distance is outside the current calculator range."],
     stable: ["중앙 피사체의 추정 거리", "Estimated distance to the centered subject"]
   };
@@ -54,59 +114,45 @@ function setupRangeMeter($, tr, onExit) {
   function display(state, meters) {
     const value = state === "stable" ? meters.toFixed(2) + " m" : "—";
     if (number.textContent !== value) number.textContent = value;
-    const message = tr(...copy[state]);
+    const message = tr(...copy[state === "stable" && meters > 5 ? "distant" : state]);
     if (status.textContent !== message) status.textContent = message;
     shutter.disabled = state !== "stable";
     overlay.dataset.state = state;
   }
   function invalidate(run, state) {
     run.reading = null;
+    run.unstable = state === "unstable";
     run.samples.length = 0;
     clearTimeout(run.expire);
     display(state);
   }
   function observe(run, sample, time) {
     const age = performance.now() - time;
-    if (!Number.isFinite(age) || age >= maxAge || age < -100) return invalidate(run, "tracking");
+    if (!Number.isFinite(age) || age >= maxAge || age < -100) return invalidate(run, "stale");
     if (sample.state !== "sample") return invalidate(run, sample.state);
     const samples = run.samples;
     const previous = samples.at(-1);
     if (previous && (time <= previous.time || time - previous.time >= maxAge)) {
-      invalidate(run, "tracking");
-      return;
+      return invalidate(run, "stale");
+    }
+    if (sample.meters < Number(input.min) || sample.meters > Number(input.max)) {
+      return invalidate(run, "outOfRange");
     }
     while (samples.length && time - samples[0].time > 450) samples.shift();
-    const tolerance = Math.max(0.035, sample.meters * 0.035);
-    const depths = samples.map(s => s.meters).concat(sample.meters).sort((a, b) => a - b);
-    const span = depths.at(-1) - depths[0];
-    if (span > tolerance) {
-      // Allow a 4 cm peak-to-peak noise band only for isolated extrema.
-      // A jump or a sustained change still uses the original motion threshold.
-      if (span > 0.04 || Math.abs(sample.meters - previous.meters) > tolerance) {
-        return invalidate(run, "unstable");
-      }
-      let low = sample.meters, high = sample.meters;
-      for (let i = 1; i < samples.length; i++) {
-        const next = samples[i + 1]?.meters ?? sample.meters;
-        const middle = [samples[i - 1].meters, samples[i].meters, next].sort((a, b) => a - b)[1];
-        low = Math.min(low, middle);
-        high = Math.max(high, middle);
-      }
-      if (high - low > tolerance) return invalidate(run, "unstable");
-    }
     samples.push({time, meters: sample.meters});
+    const estimate = stableRange(samples, time);
+    if (estimate === null) return invalidate(run, "unstable");
     if (samples.length >= 5 && time - samples[0].time >= 200) {
-      const median = depths[Math.floor(depths.length / 2)];
-      if (median < Number(input.min) || median > Number(input.max)) return invalidate(run, "outOfRange");
-      const meters = Number(median.toFixed(2));
+      run.unstable = false;
+      const meters = Number(estimate.toFixed(2));
       run.reading = {meters, time: Math.min(time, performance.now())};
       display("stable", meters);
     } else {
       run.reading = null;
-      display("settling");
+      display(run.unstable ? "unstable" : "settling");
     }
     clearTimeout(run.expire);
-    run.expire = setTimeout(() => { if (active === run) invalidate(run, "tracking"); }, Math.max(0, maxAge - age));
+    run.expire = setTimeout(() => { if (active === run) invalidate(run, "stale"); }, Math.max(0, maxAge - Math.max(0, age)));
   }
 
   function stop(run, reason, ended = false) {
@@ -125,6 +171,7 @@ function setupRangeMeter($, tr, onExit) {
       gl.canvas.removeEventListener("webglcontextlost", run.onContextLost);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     }
+    modeSlot.append(modes);
     overlay.hidden = true;
     delete overlay.dataset.live;
     for (const element of run.siblings) element.inert = false;
@@ -143,7 +190,7 @@ function setupRangeMeter($, tr, onExit) {
       const pose = frame.getViewerPose(run.space);
       if (!layer || session.visibilityState !== "visible" || !pose || pose.emulatedPosition ||
           pose.views.length !== 1 || pose.views[0].eye !== "none") invalidate(run, "tracking");
-      else observe(run, sampleRangeSubject(frame.getDepthInformation(pose.views[0])), time);
+      else observe(run, sampleRangeSubject(frame.getDepthInformation(pose.views[0]), portrait.checked), time);
       run.frameId = session.requestAnimationFrame((t, f) => draw(run, t, f));
     } catch {
       stop(run, "measurementError");
@@ -160,6 +207,7 @@ function setupRangeMeter($, tr, onExit) {
         run.siblings.push(element);
       }
     }
+    overlay.prepend(modes);
     overlay.hidden = false;
     display("opening");
     shutter.textContent = tr("셔터 · 거리 확정", "Shutter · Use distance");
@@ -200,13 +248,16 @@ function setupRangeMeter($, tr, onExit) {
       stop(run, reasons[error.name] || "measurementError");
     }
   }
+  modes.addEventListener("change", () => {
+    if (active) invalidate(active, "settling");
+  });
   shutter.addEventListener("click", () => {
     const run = active;
     if (!run?.reading) return;
     // Timers and XR frames may be delayed while the browser handles a gesture.
     if (document.hidden || run.session.visibilityState !== "visible" ||
         performance.now() - run.reading.time >= maxAge) {
-      invalidate(run, "tracking");
+      invalidate(run, "stale");
       return;
     }
     stop(run, "measurementConfirmed");
