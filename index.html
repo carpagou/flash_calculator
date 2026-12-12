@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f2eb">
   <meta name="description" content="필름과 디지털 카메라, 수동 플래시를 위한 범용 가이드 넘버 계산기">
-  <link rel="manifest" href="./manifest.webmanifest?v=field10-8-cautions">
+  <link rel="manifest" href="./manifest.webmanifest?v=field10-9-offline">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>Flash / Field — 플래시 계산기</title>
-  <link rel="stylesheet" href="styles.css?v=field10-8-cautions">
+  <link rel="stylesheet" href="styles.css?v=field10-9-offline">
 </head>
 <body>
   <header class="topbar">
@@ -20,6 +20,10 @@
       <button id="languageToggle" class="language-toggle" type="button" aria-label="Switch language">EN</button>
     </div>
   </header>
+  <div class="offline-panel" id="offlinePanel" data-state="checking">
+    <span id="offlineStatus" role="status" aria-atomic="true">오프라인 파일 확인 중…</span>
+    <button id="offlineRetry" type="button" hidden>다시 시도</button>
+  </div>
   <p id="installHelp" role="status" hidden></p>
 
   <main id="top">
@@ -243,10 +247,10 @@
       </div>
     </form>
   </dialog>
-  <script src="camera-data.js?v=field10-8-cautions"></script>
-  <script src="flash-data.js?v=field10-8-cautions"></script>
-  <script src="sensitivity-data.js?v=field10-8-cautions"></script>
-  <script src="toy-data.js?v=field10-8-cautions"></script>
+  <script src="camera-data.js?v=field10-9-offline"></script>
+  <script src="flash-data.js?v=field10-9-offline"></script>
+  <script src="sensitivity-data.js?v=field10-9-offline"></script>
+  <script src="toy-data.js?v=field10-9-offline"></script>
   <section id="rangeView" class="range-view" hidden>
     <span class="range-reticle" aria-hidden="true"></span>
     <div class="range-readout">
@@ -266,8 +270,8 @@
       <button id="rangeStop" class="button button-outline" type="button"></button>
     </div>
   </section>
-  <script src="range-meter.js?v=field10-8-cautions"></script>
-  <script src="range-support.js?v=field10-8-cautions"></script>
-  <script src="app.js?v=field10-8-cautions"></script>
+  <script src="range-meter.js?v=field10-9-offline"></script>
+  <script src="range-support.js?v=field10-9-offline"></script>
+  <script src="app.js?v=field10-9-offline"></script>
 </body>
 </html>

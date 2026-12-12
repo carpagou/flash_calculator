@@ -269,6 +269,7 @@
     $("languageToggle").textContent = language === "ko" ? "EN" : "한글";
     $("languageToggle").setAttribute("aria-label", language === "ko" ? "Switch language to English" : "한국어로 변경");
     rangeSupport.render();
+    renderOfflineStatus();
     if (!$("installHelp").hidden) renderInstallHelp();
     syncPicker(); refreshIso(Number($("isoInput").value) || undefined);
     renderCameras(); renderFlashes(); renderGear(); updatePowerOptions(); updateLensControl(); updateResults();
@@ -1106,6 +1107,103 @@
     selectedFlashId = id; event.currentTarget.reset(); renderFlashes(); renderGear(); updatePowerOptions(); updateResults();
   });
 
+  const offlineVersion = new URL(document.currentScript.src).searchParams.get("v");
+  const offlineMessages = {
+    checking: ["오프라인 파일 확인 중…", "Checking offline files…"],
+    saving: ["오프라인 파일 저장 중…", "Saving offline files…"],
+    ready: ["오프라인 사용 가능", "Offline ready"],
+    missing: ["오프라인 파일이 부족합니다. 인터넷에 연결하면 다시 저장합니다.", "Offline files are missing. Reconnect to restore them."],
+    failed: ["오프라인 저장 실패. 인터넷 연결과 저장 공간을 확인하세요.", "Couldn’t save offline files. Check your connection and available storage."],
+    unsupported: ["이 환경에서는 오프라인 저장을 지원하지 않습니다.", "Offline storage is unavailable in this browser."]
+  };
+  let offlineState = "checking";
+
+  function renderOfflineStatus() {
+    $("offlinePanel").dataset.state = offlineState;
+    const message = inEnglish(...offlineMessages[offlineState]);
+    if ($("offlineStatus").textContent !== message) $("offlineStatus").textContent = message;
+    $("offlineRetry").textContent = inEnglish("다시 시도", "Retry");
+    $("offlineRetry").hidden = !["failed", "missing"].includes(offlineState);
+  }
+
+  function setOfflineState(state) {
+    if (state === offlineState) return;
+    offlineState = state;
+    renderOfflineStatus();
+  }
+
+  function monitorOfflineFiles() {
+    if (!window.isSecureContext || !navigator.serviceWorker) {
+      setOfflineState("unsupported");
+      return;
+    }
+    const service = navigator.serviceWorker;
+    let currentCheck;
+    function check(register = false, restart = false) {
+      if (currentCheck && !restart) return;
+      currentCheck?.abort();
+      const run = currentCheck = new AbortController();
+      const {signal} = run;
+      const online = navigator.onLine !== false;
+      const finish = state => {
+        if (signal.aborted) return;
+        run.abort();
+        currentCheck = null;
+        setOfflineState(state);
+      };
+      const fail = () => finish(navigator.onLine === false ? "missing" : "failed");
+      const timeout = setTimeout(fail, 30000);
+      signal.addEventListener("abort", () => clearTimeout(timeout));
+      if (offlineState !== "ready" || register) setOfflineState("checking");
+
+      // Wait for activation to finish. Other software may clear caches during activation.
+      function inspect(worker) {
+        if (signal.aborted) return;
+        if (!worker || worker.state === "redundant") return fail();
+        if (worker.state !== "activated") {
+          setOfflineState("saving");
+          worker.addEventListener("statechange", () => inspect(worker), {once:true, signal});
+          return;
+        }
+        if (worker !== service.controller) return fail();
+        const channel = new MessageChannel();
+        signal.addEventListener("abort", () => channel.port1.close());
+        channel.port1.onmessage = ({data}) => {
+          if (signal.aborted) return;
+          if (data?.version !== offlineVersion) return fail();
+          if (data.state === "saving") setOfflineState("saving");
+          else if (["ready", "missing", "failed"].includes(data.state)) finish(data.state);
+          else fail();
+        };
+        channel.port1.onmessageerror = fail;
+        try {
+          worker.postMessage({type:"flash-field-offline", online}, [channel.port2]);
+        } catch { fail(); }
+      }
+      if (online && (register || !service.controller)) {
+        service.register("./sw.js", {updateViaCache:"none"}).then(registration => {
+          inspect(registration.installing || registration.waiting || registration.active);
+        }).catch(() => service.controller ? inspect(service.controller) : fail());
+      } else {
+        inspect(service.controller);
+      }
+    }
+
+    const resume = () => {
+      if (!document.hidden && $("rangeView").hidden) check(offlineState === "failed");
+    };
+    $("offlineRetry").addEventListener("click", () => check(true));
+    service.addEventListener("controllerchange", () => check(false, true));
+    window.addEventListener("online", () => check(true, true));
+    window.addEventListener("offline", () => check(false, true));
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", event => { if (event.persisted) resume(); });
+    document.addEventListener("visibilitychange", resume);
+    // Check for eviction without polling the network or disturbing live measurement.
+    setInterval(() => { if (offlineState === "ready") resume(); }, 60000);
+    check(true);
+  }
+
   fillShutterOptions();
   applyLanguage();
   let installPrompt;
@@ -1123,7 +1221,5 @@
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
     hint.textContent=ios ? inEnglish("Safari 공유 메뉴에서 ‘홈 화면에 추가’를 선택하세요.","In Safari, open Share and choose Add to Home Screen.") : inEnglish("Chrome 메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 이전 버전이 열려 있다면 새로고침하세요.","In Chrome, open the menu and choose Install app or Add to Home screen. Refresh if an older version is open.");
   }
-  if ("serviceWorker" in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(error=>console.warn("Offline registration failed",error));
-  }
+  monitorOfflineFiles();
 })();

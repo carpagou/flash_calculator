@@ -179,3 +179,13 @@
   .range-view .range-modes { left: 8px; transform: none; width: min(45%, 17rem); }
   .range-readout { max-height: calc(100% - 24px); overflow: auto; }
 }
+
+/* Offline availability remains visible in the installed app. */
+.offline-panel{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:34px;padding:6px clamp(22px,6.6vw,112px);font-size:12px;line-height:1.45;color:#605f53}
+#offlineStatus{display:flex;align-items:baseline;gap:7px;word-break:keep-all;overflow-wrap:anywhere}
+#offlineStatus::before{content:'';flex:0 0 7px;height:7px;border-radius:50%;background:currentColor;align-self:flex-start;margin-top:.43em}
+.offline-panel[data-state=ready]{color:var(--green)}
+.offline-panel[data-state=missing],.offline-panel[data-state=failed]{background:#fff1db;color:#85370e;border-bottom:1px solid #ecd1b3}
+#offlineRetry{flex:none;min-height:40px;padding:6px 12px;border:1px solid currentColor;border-radius:3px;background:var(--white);font-weight:700;color:inherit}
+#offlineRetry:hover,#offlineRetry:focus-visible{color:var(--white);background:#85370e}
+@media(max-width:480px){.offline-panel{padding-inline:16px;gap:8px}}
